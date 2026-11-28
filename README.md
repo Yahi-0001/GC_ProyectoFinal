@@ -1,8 +1,7 @@
 # Requerimientos del Proyecto (se utilizó IA para extraer los puntos con formato markdown)
 
 ## Objetivos - Aplicación práctica
-- [ ] Demostrar la comprensión y aplicación de los conceptos de graficación por computadora en C con OpenGL vistos durante el semestre.
-- [ ] **Creación de un videojuego interactivo 2D/3D con cinemática:** Desarrollar un videojuego 2D/3D que integre de forma obligatoria una cinemática de introducción o transición usando keyframes con duración entre 1.5 y 3 minutos.
+introducción o transición usando keyframes con duración entre 1.5 y 3 minutos.
 - [ ] **Modelado de personaje principal:** Concepción, modelado y animación de su propio avatar/héroe jugable.
 - [ ] **Cierre y evolución del modelo facial (Fase 3):** Consolidar e integrar definitivamente como antagonista principal (Boss/Villano) del juego el modelo de rostro 2D/3D diseñado a partir de la fisonomía del alumno en las Fases 1 y 2, con topología de malla cerrada, vectores normales unitarios, mapeo de textura y deformación por expresiones dinámicas.
 - [ ] **Integración visual avanzada:** Implementar un sistema de texturizado integral (escenario, objetos, avatar, villano) y un sistema de cámara dinámica cinematográfica capaz de alternar perspectivas, ángulos y planos.
