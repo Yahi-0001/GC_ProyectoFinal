@@ -157,9 +157,22 @@ void obtenerTraslacion(int id, float *tx, float *ty, float *tz)
 	if (estadoExpresion == 2) //rostro feliz
 	{
 		// Comisuras de los labios (se estiran afuera y suben)
-		if (id == 27 || id == 30) {
-			*tx = -0.04f; 
-			*ty = 0.05f;  
+	
+		if (id == 26) { 
+			*tx = -0.038800f;
+			*ty =  0.049052f;
+		}
+		else if (id == 27) { 
+			*tx = -0.136000f;
+			*ty =  0.244000f;
+		}
+		else if (id == 28) {
+			*tx = -0.162808f;
+			*ty =  0.127098f;
+		}
+		else if (id == 29) {
+			*tx = -0.144310f;
+			*ty =  0.040178f;
 		}
 		// Apertura de mejillas/pómulos (suben ligeramente)
 		else if (id == 41 || id == 42 || id == 45) {
@@ -181,9 +194,22 @@ void obtenerTraslacion(int id, float *tx, float *ty, float *tz)
 	else if (estadoExpresion == 4) // rostro triste
 	{
 		// Comisuras de los labios (caen)
-		if (id == 27 || id == 30) {
-			*tx = 0.01f;
-			*ty = -0.04f; 
+	
+		if (id == 26) { 
+			*tx = -0.033039f;
+			*ty = -0.039657f;
+		}
+		else if (id == 27) { 
+			*tx = -0.036246f;
+			*ty = -0.086835f;
+		}
+		else if (id == 28) { 
+			*tx = -0.039537f;
+			*ty = -0.039951f;
+		}
+		else if (id == 29) {
+			*tx = -0.010671f;
+			*ty = -0.019729f;
 		}
 		// Cejas internas (suben)
 		else if (id == 17 || id == 21) {
