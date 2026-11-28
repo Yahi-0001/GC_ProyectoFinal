@@ -251,64 +251,128 @@ void obtenerTraslacion(int id, float *tx, float *ty, float *tz)
 
 	if (estadoExpresion == 2) //rostro feliz
 	{
-		// Comisuras de los labios (se estiran afuera y suben)
-	
-		if (id == 26) { 
-			*tx = -0.038800f;
-			*ty =  0.049052f;
+		// Centro superior de la boca
+		if (id == 26) {
+			*tx = -0.008f;
+			*ty =  0.025f;
+			*tz =  0.004f;
 		}
-		else if (id == 27) { 
-			*tx = -0.136000f;
-			*ty =  0.244000f;
+		// Comisura externa
+		else if (id == 27) {
+			*tx = -0.205f;
+			*ty =  0.245f;
+			*tz =  0.004f;
 		}
+		// Tramo lateral de la sonrisa
 		else if (id == 28) {
-			*tx = -0.162808f;
-			*ty =  0.127098f;
+			*tx = -0.165f;
+			*ty =  0.185f;
+			*tz =  0.004f;
 		}
+		// Labio inferior
 		else if (id == 29) {
-			*tx = -0.144310f;
-			*ty =  0.040178f;
+			*tx = -0.030f;
+			*ty = -0.045f;
+			*tz =  0.004f;
 		}
-		// Apertura de mejillas/pómulos (suben ligeramente)
+		// Dientes
+		else if (id >= 23 && id <= 25) {
+			*tx = -0.020f;
+			*ty =  0.035f;
+			*tz =  0.012f;
+		}
+		else if (id >= 26 && id <= 28) {
+			*tx = -0.035f;
+			*ty =  0.015f;
+			*tz =  0.012f;
+		}
+		// Pómulos mejillas
 		else if (id == 41 || id == 42 || id == 45) {
-			*ty = 0.03f;  
+			*tx = -0.015f;
+			*ty =  0.035f;
 		}
 	}
 	else if (estadoExpresion == 3) // rostro enojado
 	{
-		// Cejas internas (bajan y se juntan hacia el centro)
+		// Cejas internas
 		if (id == 17 || id == 21) {
-			*tx = 0.02f;  
-			*ty = -0.04f; 
+			*tx =  0.045f;
+			*ty = -0.115f;
+			*tz =  0.008f;
 		}
-		// Tensión en la boca (labios centrales suben un poco)
-		else if (id == 26 || id == 28 || id == 29) {
-			*ty = 0.02f;  
+		// Boca grande
+		else if (id == 26) {
+			*tx = -0.020f;
+			*ty =  0.095f;
+			*tz =  0.004f;
+		}
+		// Comisura y lateral
+		else if (id == 27) {
+			*tx = -0.135f;
+			*ty =  0.075f;
+			*tz =  0.004f;
+		}
+		else if (id == 28) {
+			*tx = -0.115f;
+			*ty =  0.045f;
+			*tz =  0.004f;
+		}
+		// Parte inferior 
+		else if (id == 29) {
+			*tx = -0.020f;
+			*ty = -0.195f;
+			*tz =  0.004f;
+		}
+		// Dientes superiores
+		else if (id >= 23 && id <= 25) {
+			*tx = -0.045f;
+			*ty =  0.095f;
+			*tz =  0.018f;
+		}
+		// Dientes inferiores
+		else if (id >= 26 && id <= 28) {
+			*tx = -0.065f;
+			*ty = -0.085f;
+			*tz =  0.018f;
 		}
 	}
 	else if (estadoExpresion == 4) // rostro triste
 	{
-		// Comisuras de los labios (caen)
-	
-		if (id == 26) { 
-			*tx = -0.033039f;
-			*ty = -0.039657f;
+		// Centro superior
+		if (id == 26) {
+			*tx = -0.005f;
+			*ty = -0.110f;
+			*tz =  0.012f;
 		}
-		else if (id == 27) { 
-			*tx = -0.036246f;
-			*ty = -0.086835f;
+		// Comisura externa
+		else if (id == 27) {
+			*tx = -0.130f;
+			*ty = -0.155f;
+			*tz =  0.012f;
 		}
-		else if (id == 28) { 
-			*tx = -0.039537f;
-			*ty = -0.039951f;
+		// Tramo lateral
+		else if (id == 28) {
+			*tx = -0.095f;
+			*ty = -0.125f;
+			*tz =  0.012f;
 		}
+		// Parte inferior
 		else if (id == 29) {
-			*tx = -0.010671f;
-			*ty = -0.019729f;
+			*tx = -0.010f;
+			*ty = -0.095f;
+			*tz =  0.012f;
 		}
-		// Cejas internas (suben)
+		// Dientes
+		else if (id >= 49) {
+			*tx = -0.020f;
+			*ty = -0.110f;
+			*tz = -0.180f;
+		}
+		// Cejas internas
 		else if (id == 17 || id == 21) {
-			*ty = 0.03f;  
+			*tx =  0.010f;
+			*ty =  0.055f;
+			*tz =  0.005f;
 		}
 	}
 }
