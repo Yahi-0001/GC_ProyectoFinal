@@ -6,6 +6,7 @@
 #include "arena.h"
 #include "combate.h"
 #include "villanoArena.h"
+#include "../Historia/historia.h"
 
 /* variables globales */
 Combate combate = {0};
@@ -13,11 +14,13 @@ int anchoVentana = 1000, altoVentana = 720;
 int ultimoTiempo = 0, pausa = 0;
 int teclas[256], especiales[256];
 int rostroCargado = 0;
+float tiempoVictoria = 0;
 
 /* reinicia el combate y limpia las teclas presionadas */
 void reiniciar(void)
 {
 	iniciarCombate(&combate);
+	tiempoVictoria = 0;
 	memset(teclas,0,sizeof(teclas));
 	memset(especiales,0,sizeof(especiales));
 	pausa = 0;
@@ -29,6 +32,7 @@ void liberarRecursos(void)
 	liberarProyectiles(&combate);
 	liberarTexturasArena();
 	liberarVillanoArena();
+	liberarHistoria();
 }
 
 /* inicializa OpenGL, las luces y las texturas */
@@ -171,7 +175,11 @@ void dibujarInterfaz(void)
 			barraVida(derecha,altoVentana-50,ancho,combate.vidaVillano,0.85f,0.23f,0.18f);
 			glColor3f(1,1,1);
 			texto(20,40,"WASD / flechas - Movimiento | Espacio / clic - Disparar");
-			texto(20,15,"P - Pausa | R - Reiniciar | ESC - Salir | Municion ilimitada");
+			texto(20,15,"P - Pausa | R - Reiniciar | L / ESC - Regresar | Municion ilimitada");
+			glColor3f(0.35f,0.25f,0.15f);
+			rectangulo(anchoVentana/2.0f-65,altoVentana-83,130,28);
+			glColor3f(1,1,1);
+			texto(anchoVentana/2.0f-54,altoVentana-74,"Regresar (L)");
 
 			/* mira de la camara */
 			float x = anchoVentana/2.0f, y = altoVentana/2.0f;
@@ -212,6 +220,12 @@ void dibujarInterfaz(void)
 void display(void)
 {
 	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+	if(combate.estado == VICTORIA)
+	{
+		dibujarVictoria(tiempoVictoria,anchoVentana,altoVentana);
+		glutSwapBuffers();
+		return;
+	}
 	glMatrixMode(GL_PROJECTION);
 	glLoadIdentity();
 	gluPerspective(65,(double)anchoVentana/altoVentana,0.1,100);
@@ -244,6 +258,7 @@ void actualizar(int valor)
 	int tiempoActual = glutGet(GLUT_ELAPSED_TIME);
 	float delta = (tiempoActual-ultimoTiempo)/1000.0f;
 	ultimoTiempo = tiempoActual;
+	if(combate.estado == VICTORIA && !pausa) tiempoVictoria=fminf(DURACION_VICTORIA,tiempoVictoria+fmaxf(0,delta));
 	delta = fminf(delta,0.05f);
 
 	if(!pausa && combate.estado == COMBATIENDO)
@@ -278,9 +293,20 @@ void teclado(unsigned char tecla,int x,int y)
 	{
 		tecla += 'a'-'A';
 	}
-	if(tecla == 27)
+	if(tecla == 27 || tecla == 'l')
 	{
 		glutLeaveMainLoop();
+		return;
+	}
+	if(tecla == 'r' && combate.estado == VICTORIA)
+	{
+		tiempoVictoria=0;
+		pausa=0;
+		return;
+	}
+	if(tecla == 'n' && combate.estado == VICTORIA)
+	{
+		reiniciar();
 		return;
 	}
 	if(tecla == 'r')
@@ -288,7 +314,7 @@ void teclado(unsigned char tecla,int x,int y)
 		reiniciar();
 		return;
 	}
-	if(tecla == 'p' && combate.estado == COMBATIENDO)
+	if(tecla == 'p' && combate.estado != DERROTA)
 	{
 		pausa = !pausa;
 		memset(teclas,0,sizeof(teclas));
@@ -338,8 +364,17 @@ void soltarEspecial(int tecla,int x,int y)
 /* dispara hacia el centro de la pantalla con el boton izquierdo del raton */
 void raton(int boton,int estado,int x,int y)
 {
-	(void)x;
-	(void)y;
+	float altura = altoVentana-y;
+	if(combate.estado == VICTORIA)
+	{
+		if(tiempoVictoria>=10 && boton==GLUT_LEFT_BUTTON && estado==GLUT_DOWN && fabsf(x-anchoVentana/2.0f)<=65 && altura>=altoVentana/2.0f-65 && altura<=altoVentana/2.0f-35) glutLeaveMainLoop();
+		return;
+	}
+	if(boton == GLUT_LEFT_BUTTON && estado == GLUT_DOWN && x >= anchoVentana/2.0f-65 && x <= anchoVentana/2.0f+65 && altura >= altoVentana-83 && altura <= altoVentana-55)
+	{
+		glutLeaveMainLoop();
+		return;
+	}
 	if(boton == GLUT_LEFT_BUTTON && estado == GLUT_DOWN && !pausa)
 	{
 		disparar(&combate);
@@ -364,6 +399,7 @@ int main(int argc,char **argv)
 	glutSetOption(GLUT_ACTION_ON_WINDOW_CLOSE,GLUT_ACTION_GLUTMAINLOOP_RETURNS);
 	init();
 	rostroCargado = iniciarVillanoArena();
+	if(!iniciarHistoria()) fprintf(stderr,"Faltan coordenadasHumana.txt en Historia.\n");
 	if(!rostroCargado)
 	{
 		fprintf(stderr,"No se pudo cargar el rostro original. Revisa coordenadas.txt.\n");

@@ -1,13 +1,14 @@
-
 #include <stddef.h>
 #include "acertijos.h"
 #include "laberinto.h"
+#include "bancoAcertijos.h"
 
 /* arbol de decision */
 static NodoAcertijo nodos[16];
 static NodoAcertijo *nodoActual;
-static int nodosUsados, tipoActual, nivelActual, paso;
+static int nodosUsados, tipoActual, paso;
 static int resueltos[4];
+static const Pregunta *preguntas[4];
 
 /* lista enlazada de reliquias */
 static Reliquia reliquias[3];
@@ -16,7 +17,7 @@ static Reliquia *inventario;
 /* reinicia los acertijos y el inventario al iniciar un nivel */
 void iniciarAcertijos(int nivel)
 {
-	nivelActual = nivel;
+	(void)nivel;
 	nodoActual = NULL;
 	tipoActual = 0;
 	nodosUsados = 0;
@@ -26,13 +27,14 @@ void iniciarAcertijos(int nivel)
 	for(int i = 0; i < 4; i++)
 	{
 		resueltos[i] = 0;
+		preguntas[i] = NULL;
 	}
 }
 
 /* devuelve 1 si el acertijo indicado ya fue resuelto y 0 en caso contrario */
 int acertijoResuelto(int tipo)
 {
-	return tipo >= SIMBOLOS && tipo <= ALTAR && resueltos[tipo-SIMBOLOS];
+	return tipo >= PREGUNTA && tipo <= ALTAR && resueltos[tipo-PREGUNTA];
 }
 
 /* cuenta los acertijos que el jugador ha completado */
@@ -55,8 +57,7 @@ static NodoAcertijo *crearNodo(int resultado)
 	return nodo;
 }
 
-/* construye recursivamente el arbol de decision */
-/* 0 indica pregunta, 1 acierto final y -1 error */
+/* construye recursivamente el arbol de decision; 0 indica pregunta, 1 acierto final y -1 error */
 static NodoAcertijo *crearArbol(const int *secuencia,int cantidad,int indice)
 {
 	if(indice == cantidad)
@@ -107,56 +108,44 @@ int agregarReliquia(void)
 	}
 
 	Reliquia *nueva = &reliquias[cantidad];
-
 	nueva->id = cantidad+1;
 	nueva->siguiente = inventario;
 	inventario = nueva;
-
 	return 1;
 }
 
-/* selecciona el acertijo y construye su arbol */
-/* el altar se resuelve al reunir las tres reliquias */
+/* selecciona el acertijo y construye su arbol; el altar requiere tres reliquias */
 int abrirAcertijo(int tipo)
 {
-	if(tipo < SIMBOLOS || tipo > ALTAR || acertijoResuelto(tipo))
+	if(tipo < PREGUNTA || tipo > ALTAR || acertijoResuelto(tipo))
 	{
 		return 0;
 	}
 
-	if(tipo == ALTAR)
+	if(tipo == ALTAR && cantidadReliquias() != 3)
 	{
-		if(cantidadReliquias() == 3)
-		{
-			resueltos[ALTAR-SIMBOLOS] = 1;
-
-			return 2;
-		}
-
 		return -1;
 	}
-
-	int simbolos0[] = {0,1,2};
-	int simbolos1[] = {2,0,1};
-	int inscripcion[] = {nivelActual == 0 ? 0 : 1};
-	int palancas[] = {2,0,1};
-
+	int indice = tipo-PREGUNTA;
+	if(preguntas[indice] == NULL)
+	{
+		/* evita repetir incluso si el banco se vuelve a barajar a mitad del nivel */
+		int repetida;
+		do
+		{
+			preguntas[indice] = siguientePregunta();
+			repetida = 0;
+			for(int i = 0; i < 4; i++)
+			{
+				if(i != indice && preguntas[i] == preguntas[indice]) repetida = 1;
+			}
+		}while(repetida);
+	}
+	int respuesta[] = {preguntas[indice]->correcta};
 	nodosUsados = 0;
 	paso = 0;
 	tipoActual = tipo;
-
-	if(tipo == SIMBOLOS)
-	{
-		nodoActual = crearArbol(nivelActual == 0 ? simbolos0 : simbolos1,3,0);
-	}
-	else if(tipo == INSCRIPCION)
-	{
-		nodoActual = crearArbol(inscripcion,1,0);
-	}
-	else
-	{
-		nodoActual = crearArbol(palancas,3,0);
-	}
+	nodoActual = crearArbol(respuesta,1,0);
 
 	return 1;
 }
@@ -171,12 +160,11 @@ int responderAcertijo(int opcion)
 
 	nodoActual = nodoActual->hijos[opcion-1];
 	paso++;
-
 	int resultado = nodoActual->resultado;
 
 	if(resultado == 1)
 	{
-		resueltos[tipoActual-SIMBOLOS] = 1;
+		resueltos[tipoActual-PREGUNTA] = 1;
 		nodoActual = NULL;
 	}
 	else if(resultado == -1)
@@ -187,65 +175,30 @@ int responderAcertijo(int opcion)
 	return resultado;
 }
 
-/* devuelve el titulo del acertijo activo para mostrarlo en pantalla */
+/* devuelve el titulo de la puerta activa */
 const char *tituloAcertijo(void)
 {
-	if(tipoActual == SIMBOLOS)
-	{
-		return "Acertijo de simbolos";
-	}
-
-	if(tipoActual == INSCRIPCION)
-	{
-		return "Acertijo de inscripciones";
-	}
-
-	return "Acertijo de palancas";
+	return tipoActual == ALTAR ? "Altar de las reliquias" : "Acertijo de la puerta";
 }
 
-/* devuelve la pregunta o pista correspondiente al acertijo y al nivel actual */
+/* recupera la pregunta asignada a la puerta */
 const char *preguntaAcertijo(void)
 {
-	if(tipoActual == SIMBOLOS)
-	{
-		return nivelActual == 0 ? "Orden: Sol, Luna, Estrella." : "Pista: la estrella anuncia el sol y este cede a la luna.";
-	}
-
-	if(tipoActual == INSCRIPCION)
-	{
-		return nivelActual == 0 ? "Tengo ciudades sin casas y rios sin agua. Que soy?" : "Cuanto mas me quitas, mas grande me hago. Que soy?";
-	}
-
-	return "Pista: activa derecha, izquierda y centro, en ese orden.";
-}
-
-/* devuelve el texto de la opcion indicada por su indice de 0 a 2 */
-const char *opcionAcertijo(int opcion)
-{
-	static const char *simbolos[] = {"1 - Sol","2 - Luna","3 - Estrella"};
-
-	static const char *pregunta0[] = {"1 - Un mapa","2 - Un reloj","3 - Una llave"};
-
-	static const char *pregunta1[] = {"1 - Una sombra","2 - Un agujero","3 - Una piedra"};
-
-	static const char *palancas[] = {"1 - Izquierda","2 - Centro","3 - Derecha"};
-
-	if(opcion < 0 || opcion > 2)
+	if(tipoActual < PREGUNTA || tipoActual > ALTAR || !preguntas[tipoActual-PREGUNTA])
 	{
 		return "";
 	}
+	return preguntas[tipoActual-PREGUNTA]->pregunta;
+}
 
-	if(tipoActual == SIMBOLOS)
+/* devuelve la opcion indicada sin cambiar la pregunta al equivocarse */
+const char *opcionAcertijo(int opcion)
+{
+	if(opcion < 0 || opcion > 2 || tipoActual < PREGUNTA || tipoActual > ALTAR || !preguntas[tipoActual-PREGUNTA])
 	{
-		return simbolos[opcion];
+		return "";
 	}
-
-	if(tipoActual == INSCRIPCION)
-	{
-		return nivelActual == 0 ? pregunta0[opcion] : pregunta1[opcion];
-	}
-
-	return palancas[opcion];
+	return preguntas[tipoActual-PREGUNTA]->opciones[opcion];
 }
 
 /* cierra el acertijo dejando de apuntar al nodo actual del arbol */

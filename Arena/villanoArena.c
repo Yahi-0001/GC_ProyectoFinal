@@ -72,14 +72,17 @@ int iniciarVillanoArena(void)
 }
 
 /* obtiene un vertice y aplica una parte del desplazamiento de la expresion */
-static PUNTO verticeRostro(int id,int reflejo,float mezcla)
+static PUNTO verticeRostro(int id,int reflejo,int origen,int destino,float mezcla)
 {
 	PUNTO punto = mallaFacial[id].coordenada;
-	float tx,ty,tz;
-	obtenerTraslacion(id,&tx,&ty,&tz);
-	punto.x += tx*mezcla;
-	punto.y += ty*mezcla;
-	punto.z += tz*mezcla;
+	float ax,ay,az,bx,by,bz;
+	estadoExpresion = origen;
+	obtenerTraslacion(id,&ax,&ay,&az);
+	estadoExpresion = destino;
+	obtenerTraslacion(id,&bx,&by,&bz);
+	punto.x += ax+(bx-ax)*mezcla;
+	punto.y += ay+(by-ay)*mezcla;
+	punto.z += az+(bz-az)*mezcla;
 	punto.x *= reflejo;
 	return punto;
 }
@@ -106,14 +109,14 @@ static void normalRostro(PUNTO a,PUNTO b,PUNTO c)
 }
 
 /* dibuja la mitad original y su reflejo con las franjas de la textura original */
-static void mallaRostro(int reflejo,float mezcla)
+static void mallaRostro(int reflejo,int origen,int destino,float mezcla)
 {
 	glBegin(GL_TRIANGLES);
 		for(int i = 0; i < totalConexiones; i++)
 		{
-			PUNTO a = verticeRostro(conexiones[i][0],reflejo,mezcla);
-			PUNTO b = verticeRostro(conexiones[i][1],reflejo,mezcla);
-			PUNTO c = verticeRostro(conexiones[i][2],reflejo,mezcla);
+			PUNTO a = verticeRostro(conexiones[i][0],reflejo,origen,destino,mezcla);
+			PUNTO b = verticeRostro(conexiones[i][1],reflejo,origen,destino,mezcla);
+			PUNTO c = verticeRostro(conexiones[i][2],reflejo,origen,destino,mezcla);
 			PUNTO puntos[3] = {a,b,c};
 			normalRostro(a,b,c);
 			for(int j = 0; j < 3; j++)
@@ -166,14 +169,13 @@ static void ojoRostro(float x)
 }
 
 /* dibuja solo el modelo; el main de la arena conserva las luces y la camara */
-void dibujarRostroArena(int expresion,float mezcla)
+void dibujarRostroInterpolado(int origen,int destino,float mezcla)
 {
 	if(!cargado)
 	{
 		return;
 	}
 	int anterior = estadoExpresion;
-	estadoExpresion = expresion;
 	mezcla = fmaxf(0,fminf(1,mezcla));
 	glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT | GL_LIGHTING_BIT | GL_TEXTURE_BIT | GL_POLYGON_BIT);
 	glPushMatrix();
@@ -188,8 +190,8 @@ void dibujarRostroArena(int expresion,float mezcla)
 		glBindTexture(GL_TEXTURE_2D,texture_id);
 		glTexEnvi(GL_TEXTURE_ENV,GL_TEXTURE_ENV_MODE,GL_MODULATE);
 		glColor3f(1,1,1);
-		mallaRostro(1,mezcla);
-		mallaRostro(-1,mezcla);
+		mallaRostro(1,origen,destino,mezcla);
+		mallaRostro(-1,origen,destino,mezcla);
 		glDisable(GL_TEXTURE_2D);
 		glDisable(GL_LIGHTING);
 		ojoRostro(0.26f);
@@ -197,6 +199,12 @@ void dibujarRostroArena(int expresion,float mezcla)
 	glPopMatrix();
 	glPopAttrib();
 	estadoExpresion = anterior;
+}
+
+/* conserva la funcion original utilizada por la arena */
+void dibujarRostroArena(int expresion,float mezcla)
+{
+	dibujarRostroInterpolado(1,expresion,mezcla);
 }
 
 /* libera los recursos del rostro una sola vez */

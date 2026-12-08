@@ -6,10 +6,15 @@
 #include <GL/glu.h>
 #include "laberinto.h"
 #include "acertijos.h"
+#include "cinematicas.h"
+#include "../Historia/historia.h"
+#include "../Arena/villanoArena.h"
 
 #define PI 3.14159265f
 #define TAM_TEXTURA 64
 #define ALTURA 3.0f
+#define TIEMPO_PUERTA 60.0f
+#define PENALIZACION 15.0f
 
 /* variables globales */
 Laberinto laberinto;
@@ -17,6 +22,16 @@ float angulo = 90, tiempoRestante = 0, tiempo = 0;
 int anchoVentana = 1000, altoVentana = 720;
 int ultimoTiempo = 0, pausa = 0, mapaVisible = 0;
 int preguntaActiva = 0, estado = 0;
+float tiempoNivel = 0;
+int rostroCargado = 0;
+Cinematica cine = {SIN_CINEMATICA,0};
+int cineVisto[4], derrotaPorTiempo;
+int diamanteObtenido = 0;
+float anguloPuerta;
+
+/* permite activar el acertijo automaticamente al acercarse */
+void interactuar(void);
+/* estado 4: seleccion de nivel */
 int teclas[256], especiales[256];
 char mensaje[100];
 float tiempoMensaje = 0;
@@ -34,16 +49,21 @@ void iniciarNivel(int nivel)
 {
 	cargarNivel(&laberinto,nivel);
 	iniciarAcertijos(nivel);
+	iniciarCinematica(&cine,SIN_CINEMATICA);
+	memset(cineVisto,0,sizeof(cineVisto));
+	derrotaPorTiempo = 0;
+	diamanteObtenido = 0;
 	angulo = 90;
 	tiempo = 0;
-	tiempoRestante = 300;
+	tiempoRestante = TIEMPO_PUERTA;
+	tiempoNivel = 300;
 	preguntaActiva = 0;
 	pausa = 0;
-	mapaVisible = nivel == 0;
+	mapaVisible = 1;
 	estado = 0;
 	memset(teclas,0,sizeof(teclas));
 	memset(especiales,0,sizeof(especiales));
-	mostrarMensaje(nivel == 0 ? "Nivel 0: resuelve dos acertijos. Sin limite de tiempo." : "Nivel 1: resuelve cuatro acertijos antes de que termine el tiempo.");
+	mostrarMensaje(nivel == 0 ? "Nivel 0: 60 segundos por puerta. Acercate para iniciar." : "Nivel 1: 4 puertas, 60 segundos por tramo y 5 minutos en total.");
 }
 
 /* comprueba si se resolvieron todos los acertijos necesarios para abrir la salida */
@@ -108,6 +128,8 @@ void liberarTexturas(void)
 		glDeleteTextures(1,&texturaPiso);
 	}
 	texturaLadrillo = texturaPiso = 0;
+	liberarVillanoArena();
+	liberarHistoria();
 }
 
 /* establece las propiedades ambientales, difusas, especulares y el brillo del material */
@@ -196,18 +218,29 @@ void dibujarLaberinto(void)
 						cuboTextura(TAM_CELDA,0.1f,TAM_CELDA,texturaPiso);
 					glPopMatrix();
 
-					/* marcas de los acertijos en el suelo */
-					if(celda >= SIMBOLOS && celda <= ALTAR)
+					/* cada acertijo es una puerta que bloquea todo el pasillo */
+					if(celda >= PREGUNTA && celda <= ALTAR)
 					{
 						if(acertijoResuelto(celda))
 						{
 							material(0.25f,0.8f,0.35f,12);
+							pieza(0,0.035f,0,2.5f,0.07f,2.5f);
 						}
 						else
 						{
-							material(1,0.72f,0.13f,30);
+							material(0.65f,0.44f,0.17f,12);
+							glPushMatrix();
+								glTranslatef(0,ALTURA/2,0);
+								cuboTextura(2.98f,ALTURA,2.98f,texturaLadrillo);
+							glPopMatrix();
+							/* placas doradas en los cuatro lados de la puerta */
+							material(1,0.72f,0.13f,50);
+							for(int k = -1; k <= 1; k += 2)
+							{
+								pieza(k*1.51f,1.45f,0,0.06f,0.8f,0.8f);
+								pieza(0,1.45f,k*1.51f,0.8f,0.8f,0.06f);
+							}
 						}
-						pieza(0,0.035f,0,1.9f,0.07f,1.9f);
 					}
 					if(celda == RELIQUIA)
 					{
@@ -224,6 +257,7 @@ void dibujarLaberinto(void)
 						{
 							material(0.15f,0.85f,0.3f,20);
 							pieza(0,0.035f,0,2.4f,0.07f,2.4f);
+							if(!diamanteObtenido) dibujarDiamante(0,1.25f+0.08f*sinf(tiempo*3),0,tiempo,0.42f);
 						}
 						else
 						{
@@ -237,7 +271,7 @@ void dibujarLaberinto(void)
 	}
 }
 
-/* dibuja la cabeza provisional del villano orientada hacia el jugador con una animacion vertical */
+/* dibuja el rostro original orientado hacia el jugador, con una cabeza de respaldo */
 void dibujarVillano(void)
 {
 	float distanciaX = laberinto.jugadorX-laberinto.villanoX;
@@ -247,6 +281,13 @@ void dibujarVillano(void)
 	glPushMatrix();
 		glTranslatef(laberinto.villanoX,1.3f+0.12f*sinf(tiempo*5),laberinto.villanoZ);
 		glRotatef(rotacion,0,1,0);
+		if(rostroCargado)
+		{
+			glScalef(0.85f,0.85f,0.85f);
+			dibujarRostroArena(3,0.55f);
+			glPopMatrix();
+			return;
+		}
 		material(0.45f,0.13f,0.10f,25);
 		glutSolidSphere(0.66,20,16);
 		material(1,0.32f,0.12f,40);
@@ -286,7 +327,7 @@ void rectangulo(float x,float y,float ancho,float alto)
 /* dibuja el mapa completo y las posiciones del jugador, el villano y los acertijos */
 void dibujarMapa(void)
 {
-	float tamCelda = fminf(15.0f,fminf((anchoVentana-30.0f)/laberinto.columnas,(altoVentana-120.0f)/laberinto.filas));
+	float tamCelda = fminf(laberinto.nivel == 0 ? 24.0f : 18.0f,fminf((anchoVentana-30.0f)/laberinto.columnas,(altoVentana-120.0f)/laberinto.filas));
 	float x = anchoVentana-laberinto.columnas*tamCelda-15;
 	float y = altoVentana-laberinto.filas*tamCelda-45;
 
@@ -310,7 +351,7 @@ void dibujarMapa(void)
 			{
 				glColor3f(0.7f,0.4f,0.85f);
 			}
-			else if(celda >= SIMBOLOS && celda <= ALTAR)
+			else if(celda >= PREGUNTA && celda <= ALTAR)
 			{
 				if(acertijoResuelto(celda))
 				{
@@ -342,6 +383,106 @@ void dibujarMapa(void)
 	rectangulo(x+laberinto.villanoX/TAM_CELDA*tamCelda-3,y+laberinto.filas*tamCelda-laberinto.villanoZ/TAM_CELDA*tamCelda-3,6,6);
 }
 
+/* localiza una reliquia o un acertijo en la celda actual o una vecina libre */
+int objetivoCercano(int *filaObjetivo,int *columnaObjetivo)
+{
+	int fila = (int)floorf(laberinto.jugadorZ/TAM_CELDA);
+	int columna = (int)floorf(laberinto.jugadorX/TAM_CELDA);
+	int direcciones[5][2] = {{0,0},{-1,0},{1,0},{0,-1},{0,1}};
+	float distanciaMinima = 3.2f;
+	int tipo = PASILLO;
+
+	for(int i = 0; i < 5; i++)
+	{
+		int nuevaFila = fila+direcciones[i][0];
+		int nuevaColumna = columna+direcciones[i][1];
+		if(nuevaFila < 0 || nuevaFila >= laberinto.filas || nuevaColumna < 0 || nuevaColumna >= laberinto.columnas)
+		{
+			continue;
+		}
+		int celda = laberinto.mapa[nuevaFila][nuevaColumna];
+		if(celda < PREGUNTA || celda > RELIQUIA || acertijoResuelto(celda))
+		{
+			continue;
+		}
+		float distancia = hypotf(centroCelda(nuevaColumna)-laberinto.jugadorX,centroCelda(nuevaFila)-laberinto.jugadorZ);
+		if(i == 0 || distancia < distanciaMinima)
+		{
+			distanciaMinima = distancia;
+			*filaObjetivo = nuevaFila;
+			*columnaObjetivo = nuevaColumna;
+			tipo = celda;
+		}
+	}
+	return tipo;
+}
+
+/* regresa al selector sin conservar teclas ni preguntas activas */
+void regresarNiveles(void)
+{
+	iniciarCinematica(&cine,SIN_CINEMATICA);
+	cerrarAcertijo();
+	preguntaActiva = 0;
+	pausa = 0;
+	estado = 4;
+	tiempoMensaje = 0;
+	memset(teclas,0,sizeof(teclas));
+	memset(especiales,0,sizeof(especiales));
+}
+
+/* reinicia la cuenta regresiva al desbloquear una puerta */
+void puertaResuelta(void)
+{
+	tiempoRestante = TIEMPO_PUERTA;
+	laberinto.tiempoGracia = fmaxf(laberinto.tiempoGracia,laberinto.nivel == 0 ? 5.0f : 3.0f);
+	mostrarMensaje(salidaAbierta() ? "Salida desbloqueada! Ve a la salida azul." : "Puerta abierta! Tienes 60 segundos para el siguiente tramo.");
+}
+
+/* abre la arena existente y vuelve al selector cuando termina su ventana */
+void abrirArena(void)
+{
+	regresarNiveles();
+	glutHideWindow();
+#ifdef _WIN32
+	int resultado = system("cd /d ..\\Arena && Arena.exe");
+#else
+	int resultado = system("cd ../Arena && ./Arena.exe");
+#endif
+	glutShowWindow();
+	ultimoTiempo = glutGet(GLUT_ELAPSED_TIME);
+	if(resultado != 0)
+	{
+		mostrarMensaje("No se pudo abrir Arena.exe. Compila con make run desde Escenarios.");
+	}
+}
+
+/* dibuja los botones del selector de niveles */
+void dibujarSelector(void)
+{
+	float ancho = fminf(560,anchoVentana-20.0f);
+	float x = (anchoVentana-ancho)/2;
+	float y = altoVentana/2.0f;
+	glColor3f(0.08f,0.06f,0.04f);
+	rectangulo(0,0,anchoVentana,altoVentana);
+	glColor3f(1,0.83f,0.52f);
+	texto(x,y+125,"Escape the Maw - Laberintos");
+	texto(x,y+90,"Selecciona un nivel para jugar");
+	glColor3f(0.31f,0.47f,0.24f);
+	rectangulo(x,y,ancho,65);
+	glColor3f(0.48f,0.29f,0.15f);
+	rectangulo(x,y-80,ancho,65);
+	glColor3f(1,1,1);
+	texto(x+12,y+40,"Nivel 0 - Pruebas porque Yahaira no sabe jugar (1)");
+	texto(x+12,y+14,"Extra, mega, duper facil");
+	texto(x+12,y-40,"Nivel 1 - Facil (2)");
+	texto(x,y-120,"WASD: mover | Flechas: girar | E: abrir puerta");
+	texto(x,y-145,"ESC: salir | L: regresar al selector");
+	if(tiempoMensaje > 0)
+	{
+		texto(15,30,mensaje);
+	}
+}
+
 /* muestra el tiempo, los acertijos, los mensajes, el mapa y los estados mediante proyeccion ortografica */
 void dibujarInterfaz(void)
 {
@@ -357,84 +498,108 @@ void dibujarInterfaz(void)
 		glMatrixMode(GL_MODELVIEW);
 		glPushMatrix();
 			glLoadIdentity();
-			glColor3f(0.08f,0.06f,0.04f);
-			rectangulo(0,altoVentana-95,anchoVentana,95);
-			rectangulo(0,0,anchoVentana,78);
-			glColor3f(1,0.83f,0.52f);
-			snprintf(cadena,sizeof(cadena),"Escape the Maw - Nivel %d",laberinto.nivel);
-			texto(15,altoVentana-25,cadena);
-			snprintf(cadena,sizeof(cadena),"Acertijos: %d/%d   Reliquias: %d/3",totalResueltos(),laberinto.totalAcertijos,cantidadReliquias());
-			if(laberinto.nivel == 0)
+			if(estado == 4)
 			{
-				snprintf(cadena,sizeof(cadena),"Acertijos: %d/%d",totalResueltos(),laberinto.totalAcertijos);
-			}
-			texto(15,altoVentana-50,cadena);
-			if(laberinto.nivel == 0)
-			{
-				texto(15,altoVentana-75,"Tiempo: libre");
+				dibujarSelector();
 			}
 			else
 			{
+				glColor3f(0.08f,0.06f,0.04f);
+				rectangulo(0,altoVentana-95,anchoVentana,95);
+				rectangulo(0,0,anchoVentana,78);
+				glColor3f(1,0.83f,0.52f);
+				snprintf(cadena,sizeof(cadena),"Escape the Maw - Nivel %d",laberinto.nivel);
+				texto(15,altoVentana-25,cadena);
+				snprintf(cadena,sizeof(cadena),"Acertijos: %d/%d   Reliquias: %d/3",totalResueltos(),laberinto.totalAcertijos,cantidadReliquias());
+				if(laberinto.nivel == 0)
+				{
+					snprintf(cadena,sizeof(cadena),"Acertijos: %d/%d",totalResueltos(),laberinto.totalAcertijos);
+				}
+				texto(15,altoVentana-50,cadena);
 				int segundos = (int)ceilf(fmaxf(0,tiempoRestante));
-				snprintf(cadena,sizeof(cadena),"Tiempo: %02d:%02d",segundos/60,segundos%60);
+				glColor3f(1,segundos <= 15 ? 0.3f : 0.85f,0.35f);
+				snprintf(cadena,sizeof(cadena),"%s: %02d:%02d",salidaAbierta() ? "Tiempo para salir" : "Tiempo para puerta",segundos/60,segundos%60);
 				texto(15,altoVentana-75,cadena);
-			}
-			if(mapaVisible)
-			{
-				dibujarMapa();
-			}
-			if(laberinto.tiempoGracia > 0 && estado == 0)
-			{
-				glColor3f(0.7f,0.9f,0.5f);
-				snprintf(cadena,sizeof(cadena),"Ventaja: %d s",(int)ceilf(laberinto.tiempoGracia));
-				texto(220,altoVentana-75,cadena);
-			}
-			glColor3f(1,1,1);
-			texto(15,15,"WASD: mover | Flechas: girar/avanzar | E: interactuar | M: mapa | P: pausa | R: reiniciar");
-			if(tiempoMensaje > 0)
-			{
-				texto(15,40,mensaje);
-			}
-			int celda = celdaActual(&laberinto,laberinto.jugadorX,laberinto.jugadorZ);
-			if(celda >= SIMBOLOS && celda <= RELIQUIA && !acertijoResuelto(celda))
-			{
-				texto(15,63,"Presiona E para interactuar");
-			}
-			if(preguntaActiva || pausa || estado != 0)
-			{
-				float x = 30, y = altoVentana/2.0f-130;
-				glColor3f(0.12f,0.085f,0.055f);
-				rectangulo(x,y,anchoVentana-60,260);
-				glColor3f(1,0.86f,0.55f);
-				if(estado == 1)
+				if(laberinto.nivel == 1)
 				{
-					texto(x+20,y+190,"DERROTA - El villano te alcanzo o se termino el tiempo.");
-					texto(x+20,y+150,"R: reintentar el nivel");
+					int total = (int)ceilf(fmaxf(0,tiempoNivel));
+					snprintf(cadena,sizeof(cadena),"Total: %02d:%02d",total/60,total%60);
+					texto(300,altoVentana-50,cadena);
 				}
-				else if(estado == 2)
+				glColor3f(0.35f,0.25f,0.15f);
+				rectangulo(anchoVentana/2.0f-65,altoVentana-38,130,28);
+				glColor3f(1,1,1);
+				texto(anchoVentana/2.0f-54,altoVentana-29,"Regresar (L)");
+				if(mapaVisible)
 				{
-					texto(x+20,y+190,"Nivel 0 completado!");
-					texto(x+20,y+150,"ENTER: comenzar nivel 1");
+					dibujarMapa();
 				}
-				else if(estado == 3)
+				if(laberinto.tiempoGracia > 0 && estado == 0)
 				{
-					texto(x+20,y+190,"Nivel 1 completado! Llegaste a la zona del combate final.");
-					texto(x+20,y+150,"Combate pendiente de integrar. R: repetir nivel.");
+					glColor3f(0.7f,0.9f,0.5f);
+					snprintf(cadena,sizeof(cadena),"Ventaja: %d s",(int)ceilf(laberinto.tiempoGracia));
+					texto(300,altoVentana-75,cadena);
 				}
-				else if(pausa)
+				glColor3f(1,1,1);
+				texto(15,15,"WASD: mover | Flechas: girar | E: usar | M: mapa | P: pausa | R: reiniciar | L: niveles");
+				if(laberinto.tiempoGracia <= 0 && estado == 0 && !preguntaActiva && !pausa)
 				{
-					texto(x+20,y+190,"PAUSA - P para continuar");
+					glColor3f(1,0.4f,0.3f);
+					texto(300,altoVentana-75,"Cuidado! El villano te sigue.");
 				}
-				else
+				glColor3f(1,1,1);
+				if(tiempoMensaje > 0)
 				{
-					texto(x+20,y+225,tituloAcertijo());
-					texto(x+20,y+190,preguntaAcertijo());
-					for(int i = 0; i < 3; i++)
+					texto(15,40,mensaje);
+				}
+				int filaObjetivo, columnaObjetivo;
+				int celda = objetivoCercano(&filaObjetivo,&columnaObjetivo);
+				if(salidaAbierta() && celdaActual(&laberinto,laberinto.jugadorX,laberinto.jugadorZ)==SALIDA)
+				{
+					texto(15,63,"Presiona E para recoger el diamante.");
+				}
+				else if(celda >= PREGUNTA && celda <= RELIQUIA)
+				{
+					texto(15,63,"Presiona E para resolver la puerta o recoger la reliquia");
+				}
+				else if(laberinto.nivel == 0 && estado == 0)
+				{
+					texto(15,63,salidaAbierta() ? "Busca la salida azul en el mapa." : "Sigue el pasillo hacia la puerta dorada del mapa.");
+				}
+				if(preguntaActiva || pausa || estado != 0)
+				{
+					float x = 30, y = altoVentana/2.0f-130;
+					glColor3f(0.12f,0.085f,0.055f);
+					rectangulo(x,y,anchoVentana-60,260);
+					glColor3f(1,0.86f,0.55f);
+					if(estado == 1)
 					{
-						texto(x+20,y+150-i*30,opcionAcertijo(i));
+						texto(x+20,y+190,"DERROTA - El villano te alcanzo o se termino el tiempo.");
+						texto(x+20,y+150,"R: reintentar el nivel");
 					}
-					snprintf(cadena,sizeof(cadena),"Respuestas correctas consecutivas: %d | E: cerrar",pasoAcertijo());
-					texto(x+20,y+30,cadena);
+					else if(estado == 3)
+					{
+						texto(x+20,y+190,"Nivel completado! Llegaste a la zona del combate final.");
+						texto(x+20,y+150,"Abriendo arena final...");
+					}
+					else if(pausa)
+					{
+						texto(x+20,y+190,"PAUSA - P para continuar");
+					}
+					else
+					{
+						texto(x+20,y+225,tituloAcertijo());
+						texto(x+20,y+190,preguntaAcertijo());
+						for(int i = 0; i < 3; i++)
+						{
+							glColor3f(0.28f,0.20f,0.13f);
+							rectangulo(x+15,y+145-i*30,anchoVentana-90,23);
+							glColor3f(1,0.86f,0.55f);
+							texto(x+20,y+150-i*30,opcionAcertijo(i));
+						}
+						snprintf(cadena,sizeof(cadena),"1, 2, 3: responder | E: cerrar | Error: -15 segundos");
+						texto(x+20,y+30,cadena);
+					}
 				}
 			}
 		glPopMatrix();
@@ -463,12 +628,43 @@ void init(void)
 	glLightf(GL_LIGHT1,GL_LINEAR_ATTENUATION,0.06f);
 	glTexEnvi(GL_TEXTURE_ENV,GL_TEXTURE_ENV_MODE,GL_MODULATE);
 	cargarTexturas();
+	rostroCargado = iniciarVillanoArena();
+	if(!iniciarHistoria()) fprintf(stderr,"Faltan coordenadasHumana.txt en Historia.\n");
+}
+
+/* inicia una cinematica y evita que se queden teclas presionadas */
+void comenzarEscena(tipoCinematica tipo)
+{
+	iniciarCinematica(&cine,tipo);
+	memset(teclas,0,sizeof(teclas));
+	memset(especiales,0,sizeof(especiales));
+}
+
+/* muestra el ataque antes de pasar a la pantalla de derrota */
+void comenzarDerrota(int porTiempo)
+{
+	derrotaPorTiempo = porTiempo;
+	preguntaActiva = 0;
+	cerrarAcertijo();
+	comenzarEscena(CINE_DERROTA);
 }
 
 /* configura la camara en primera persona y dibuja la escena con doble buffer */
 void display(void)
 {
 	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+	if(cine.tipo != SIN_CINEMATICA)
+	{
+		dibujarCinematica(&cine,anchoVentana,altoVentana,texturaLadrillo,rostroCargado);
+		glutSwapBuffers();
+		return;
+	}
+	if(estado == 1)
+	{
+		dibujarGameOver(anchoVentana,altoVentana,derrotaPorTiempo);
+		glutSwapBuffers();
+		return;
+	}
 	glMatrixMode(GL_PROJECTION);
 	glLoadIdentity();
 	gluPerspective(70,(float)anchoVentana/altoVentana,0.08,100);
@@ -481,8 +677,11 @@ void display(void)
 	GLfloat posicion1[] = {laberinto.jugadorX,2.3f,laberinto.jugadorZ,1};
 	glLightfv(GL_LIGHT0,GL_POSITION,posicion0);
 	glLightfv(GL_LIGHT1,GL_POSITION,posicion1);
-	dibujarLaberinto();
-	dibujarVillano();
+	if(estado != 4)
+	{
+		dibujarLaberinto();
+		dibujarVillano();
+	}
 	dibujarInterfaz();
 	glutSwapBuffers();
 }
@@ -496,6 +695,32 @@ void actualizar(int valor)
 	float delta = fminf(transcurrido,0.05f);
 	ultimoTiempo = tiempoActual;
 
+	/* las cinematicas tienen su propio reloj y congelan la partida */
+	if(cine.tipo != SIN_CINEMATICA)
+	{
+		if(!pausa && actualizarCinematica(&cine,transcurrido))
+		{
+			tipoCinematica terminada = cine.tipo;
+			iniciarCinematica(&cine,SIN_CINEMATICA);
+			if(terminada == CINE_ACERTIJO)
+			{
+				angulo = anguloPuerta;
+				preguntaActiva = 1;
+			}
+			else if(terminada == CINE_DERROTA)
+			{
+				estado = 1;
+			}
+			else if(terminada == CINE_SALIDA)
+			{
+				abrirArena();
+			}
+		}
+		glutPostRedisplay();
+		glutTimerFunc(16,actualizar,0);
+		return;
+	}
+
 	if(!pausa && estado == 0)
 	{
 		tiempo += delta;
@@ -503,11 +728,16 @@ void actualizar(int valor)
 		{
 			tiempoMensaje -= delta;
 		}
+		tiempoRestante -= transcurrido;
 		if(laberinto.nivel == 1)
 		{
-			tiempoRestante -= transcurrido;
+			tiempoNivel -= transcurrido;
 		}
-		if(!preguntaActiva)
+		if(tiempoRestante <= 0 || (laberinto.nivel == 1 && tiempoNivel <= 0))
+		{
+			comenzarDerrota(1);
+		}
+		if(estado == 0 && !preguntaActiva && cine.tipo == SIN_CINEMATICA)
 		{
 			/* mirar y caminar con teclado */
 			if(especiales[GLUT_KEY_LEFT])
@@ -527,21 +757,29 @@ void actualizar(int valor)
 				float paso = 4.0f*delta/magnitud;
 				moverJugador(&laberinto,(adelante*sinf(radianes)-lateral*cosf(radianes))*paso,(adelante*cosf(radianes)+lateral*sinf(radianes))*paso,salidaAbierta());
 			}
-			moverVillano(&laberinto,delta,salidaAbierta());
+			/* cerca de la puerta la cabeza espera a una distancia segura */
+			int fila, columna;
+			int objetivo = objetivoCercano(&fila,&columna);
+			if(objetivo >= PREGUNTA && objetivo <= ALTAR && !cineVisto[objetivo-PREGUNTA] && (objetivo != ALTAR || cantidadReliquias() == 3))
+			{
+				interactuar();
+			}
+			if(cine.tipo != SIN_CINEMATICA)
+			{
+				glutPostRedisplay();
+				glutTimerFunc(16,actualizar,0);
+				return;
+			}
+			float distancia = hypotf(laberinto.jugadorX-laberinto.villanoX,laberinto.jugadorZ-laberinto.villanoZ);
+			if(objetivo < PREGUNTA || objetivo > ALTAR || distancia > 2.2f)
+			{
+				moverVillano(&laberinto,delta,salidaAbierta());
+			}
 			if(jugadorAlcanzado(&laberinto))
 			{
-				estado = 1;
+				comenzarDerrota(0);
 			}
-			else if(salidaAbierta() && celdaActual(&laberinto,laberinto.jugadorX,laberinto.jugadorZ) == SALIDA)
-			{
-				estado = laberinto.nivel == 0 ? 2 : 3;
-			}
-		}
-		if(estado == 0 && laberinto.nivel == 1 && tiempoRestante <= 0)
-		{
-			estado = 1;
-			preguntaActiva = 0;
-			cerrarAcertijo();
+			
 		}
 	}
 	glutPostRedisplay();
@@ -551,16 +789,25 @@ void actualizar(int valor)
 /* permite resolver el acertijo de la celda actual o recoger una reliquia con la tecla E */
 void interactuar(void)
 {
-	int celda = celdaActual(&laberinto,laberinto.jugadorX,laberinto.jugadorZ);
+	/* el diamante se recoge con E en la salida abierta */
+	if(salidaAbierta() && celdaActual(&laberinto,laberinto.jugadorX,laberinto.jugadorZ)==SALIDA && !diamanteObtenido)
+	{
+		diamanteObtenido=1;
+		mostrarMensaje("Diamante obtenido! Inventario: 1 diamante.");
+		comenzarEscena(CINE_SALIDA);
+		return;
+	}
+	int filaObjetivo, columnaObjetivo;
+	int celda = objetivoCercano(&filaObjetivo,&columnaObjetivo);
 	if(celda == RELIQUIA)
 	{
 		if(agregarReliquia())
 		{
-			recogerReliquiaMapa(&laberinto);
+			laberinto.mapa[filaObjetivo][columnaObjetivo] = PASILLO;
 			mostrarMensaje("Reliquia guardada en el inventario.");
 		}
 	}
-	else if(celda >= SIMBOLOS && celda <= ALTAR)
+	else if(celda >= PREGUNTA && celda <= ALTAR)
 	{
 		if(acertijoResuelto(celda))
 		{
@@ -571,11 +818,19 @@ void interactuar(void)
 			int resultado = abrirAcertijo(celda);
 			if(resultado == 1)
 			{
-				preguntaActiva = 1;
-			}
-			else if(resultado == 2)
-			{
-				mostrarMensaje("Altar activado: reuniste las tres reliquias.");
+				anguloPuerta = atan2f(centroCelda(columnaObjetivo)-laberinto.jugadorX,centroCelda(filaObjetivo)-laberinto.jugadorZ)*180/PI;
+				if(!cineVisto[celda-PREGUNTA])
+				{
+					cineVisto[celda-PREGUNTA] = 1;
+					comenzarEscena(CINE_ACERTIJO);
+				}
+				else
+				{
+					angulo = anguloPuerta;
+					preguntaActiva = 1;
+					memset(teclas,0,sizeof(teclas));
+					memset(especiales,0,sizeof(especiales));
+				}
 			}
 			else if(resultado == -1)
 			{
@@ -585,7 +840,7 @@ void interactuar(void)
 	}
 	else
 	{
-		mostrarMensaje("Acercate a una casilla dorada o a una reliquia.");
+		mostrarMensaje("Acercate a una puerta dorada o a una reliquia.");
 	}
 	if(salidaAbierta())
 	{
@@ -606,14 +861,28 @@ void teclado(unsigned char tecla,int x,int y)
 		glutLeaveMainLoop();
 		return;
 	}
+	if(tecla == 'l')
+	{
+		regresarNiveles();
+		return;
+	}
+	if(cine.tipo != SIN_CINEMATICA)
+	{
+		if(tecla=='p') pausa=!pausa;
+		if(tecla=='r') { cine.tiempo=0; pausa=0; }
+		return;
+	}
+	if(estado == 4)
+	{
+		if(tecla == '1' || tecla == '2')
+		{
+			iniciarNivel(tecla-'1');
+		}
+		return;
+	}
 	if(tecla == 'r')
 	{
 		iniciarNivel(laberinto.nivel);
-		return;
-	}
-	if(tecla == '\r' && estado == 2)
-	{
-		iniciarNivel(1);
 		return;
 	}
 	if(estado != 0)
@@ -623,6 +892,8 @@ void teclado(unsigned char tecla,int x,int y)
 	if(tecla == 'p')
 	{
 		pausa = !pausa;
+		memset(teclas,0,sizeof(teclas));
+		memset(especiales,0,sizeof(especiales));
 		return;
 	}
 	if(pausa)
@@ -647,16 +918,20 @@ void teclado(unsigned char tecla,int x,int y)
 			if(resultado == 1)
 			{
 				preguntaActiva = 0;
-				laberinto.tiempoGracia = 3;
-				mostrarMensaje(salidaAbierta() ? "Salida desbloqueada! Ve a la casilla azul." : "Acertijo resuelto!");
+				puertaResuelta();
 			}
 			else if(resultado == -1)
 			{
+				tiempoRestante -= PENALIZACION;
 				if(laberinto.nivel == 1)
 				{
-					tiempoRestante -= 15;
+					tiempoNivel -= PENALIZACION;
 				}
-				mostrarMensaje(laberinto.nivel == 0 ? "Incorrecto. Intenta de nuevo." : "Incorrecto. Pierdes 15 segundos.");
+				mostrarMensaje("Incorrecto. Pierdes 15 segundos.");
+				if(tiempoRestante <= 0 || (laberinto.nivel == 1 && tiempoNivel <= 0))
+				{
+					comenzarDerrota(1);
+				}
 			}
 		}
 		return;
@@ -684,6 +959,12 @@ void soltarTecla(unsigned char tecla,int x,int y)
 /* registra cuando el jugador presiona una de las teclas especiales como las flechas */
 void teclasEspeciales(int tecla,int x,int y)
 {
+	if(cine.tipo != SIN_CINEMATICA) return;
+	if(tecla == GLUT_KEY_F1 || tecla == GLUT_KEY_F2)
+	{
+		iniciarNivel(tecla == GLUT_KEY_F1 ? 0 : 1);
+		return;
+	}
 	if(tecla >= 0 && tecla < 256)
 	{
 		especiales[tecla] = 1;
@@ -696,6 +977,52 @@ void soltarEspecial(int tecla,int x,int y)
 	if(tecla >= 0 && tecla < 256)
 	{
 		especiales[tecla] = 0;
+	}
+}
+
+/* selecciona un nivel, vuelve al menu o responde con el raton */
+void raton(int boton,int accion,int x,int y)
+{
+	if(boton != GLUT_LEFT_BUTTON || accion != GLUT_DOWN)
+	{
+		return;
+	}
+	if(cine.tipo != SIN_CINEMATICA) return;
+	float altura = altoVentana-y;
+	if(estado != 4)
+	{
+		if(x >= anchoVentana/2.0f-65 && x <= anchoVentana/2.0f+65 && altura >= altoVentana-38 && altura <= altoVentana-10)
+		{
+			regresarNiveles();
+			return;
+		}
+		if(preguntaActiva && !pausa && estado == 0)
+		{
+			float base = altoVentana/2.0f-130;
+			for(int i = 0; i < 3; i++)
+			{
+				if(x >= 50 && x <= anchoVentana-50 && altura >= base+145-i*30 && altura <= base+168-i*30)
+				{
+					teclado('1'+i,x,y);
+					return;
+				}
+			}
+		}
+		return;
+	}
+	float ancho = fminf(560,anchoVentana-20.0f);
+	float izquierda = (anchoVentana-ancho)/2;
+	float centro = altoVentana/2.0f;
+	if(x >= izquierda && x <= izquierda+ancho)
+	{
+		if(altura >= centro && altura <= centro+65)
+		{
+			iniciarNivel(0);
+		}
+		else if(altura >= centro-80 && altura <= centro-15)
+		{
+			iniciarNivel(1);
+		}
 	}
 }
 
@@ -717,10 +1044,13 @@ int main(int argc,char **argv)
 	glutSetOption(GLUT_ACTION_ON_WINDOW_CLOSE,GLUT_ACTION_GLUTMAINLOOP_RETURNS);
 	init();
 	iniciarNivel(0);
+	estado = 4;
+	tiempoMensaje = 0;
 	glutDisplayFunc(display);
 	glutReshapeFunc(redimensionar);
 	glutKeyboardFunc(teclado);
 	glutKeyboardUpFunc(soltarTecla);
+	glutMouseFunc(raton);
 	glutSpecialFunc(teclasEspeciales);
 	glutSpecialUpFunc(soltarEspecial);
 	glutCloseFunc(liberarTexturas);

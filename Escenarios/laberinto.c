@@ -1,15 +1,16 @@
 #include <math.h>
 #include <string.h>
 #include "laberinto.h"
+#include "acertijos.h"
 
 /* nivel 0 de la demostracion */
 static const char *nivel0[] = {
 	"11111111111",
-	"19200040001",
-	"10111111101",
+	"19020040001",
+	"11111111101",
 	"10000000501",
-	"10111111101",
-	"10000000031",
+	"10111111111",
+	"10003111111",
 	"11111111111"
 };
 
@@ -47,7 +48,7 @@ void cargarNivel(Laberinto *laberinto, int nivel)
 	laberinto->filas = nivel == 0 ? 7 : 15;
 	laberinto->columnas = nivel == 0 ? 11 : 15;
 	laberinto->totalAcertijos = nivel == 0 ? 2 : 4;
-	laberinto->tiempoGracia = nivel == 0 ? 15.0f : 8.0f;
+	laberinto->tiempoGracia = nivel == 0 ? 3.0f : 2.0f;
 	laberinto->objetivoFila = -1;
 	laberinto->objetivoColumna = -1;
 
@@ -96,6 +97,10 @@ int celdaLibre(const Laberinto *laberinto,int fila,int columna,int salidaAbierta
 	}
 
 	int celda = laberinto->mapa[fila][columna];
+	if(celda >= PREGUNTA && celda <= ALTAR)
+	{
+		return acertijoResuelto(celda);
+	}
 	return celda != PARED && (celda != SALIDA || salidaAbierta);
 }
 
@@ -211,7 +216,7 @@ void moverVillano(Laberinto *laberinto,float delta,int salidaAbierta)
 	}
 
 	float x,z;
-	float velocidad = laberinto->nivel == 0 ? 0.85f : 2.0f;
+	float velocidad = laberinto->nivel == 0 ? 0.35f : 0.65f;
 
 	if(laberinto->objetivoFila == -1)
 	{
