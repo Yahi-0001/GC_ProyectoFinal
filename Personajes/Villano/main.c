@@ -11,11 +11,21 @@
 int main(int argc, char **argv)
 {
 	
-	lecturaArchivo(mallaFacial, &totalNodos);
+	if(!lecturaArchivo(mallaFacial, &totalNodos)) return 1;
 
+	int conectados[CAPACIDAD][CAPACIDAD] = {0};
 	for(int i = 0; i < totalConexiones; i++)
 	{
-		unirNodos(mallaFacial, conexiones[i][0], conexiones[i][1], 10);
+		for(int j = 0; j < 3; j++)
+		{
+			int a = conexiones[i][j], b = conexiones[i][(j+1)%3];
+			if(!conectados[a][b])
+			{
+				unirNodos(mallaFacial,a,b,10);
+				unirNodos(mallaFacial,b,a,10);
+				conectados[a][b] = conectados[b][a] = 1;
+			}
+		}
 	}
 
 	//imprimirGrafo(mallaFacial, totalNodos, CAPACIDAD);
@@ -23,7 +33,7 @@ int main(int argc, char **argv)
 	//menu();
 	//inicializar
 	glutInit(&argc, argv);
-	glutInitDisplayMode(GLUT_RGB | GLUT_DOUBLE ); //habilitando
+	glutInitDisplayMode(GLUT_RGB | GLUT_DOUBLE | GLUT_DEPTH ); //habilitando
 	glutInitWindowSize(600, 600); // es nuestro canva tamaño
 	glutInitWindowPosition(200,200);//donde va a aparecer la ventana
 	glutCreateWindow("Cara tringulada - Yahaira Garcia");
@@ -34,7 +44,6 @@ int main(int argc, char **argv)
 	glutKeyboardFunc(teclado);
 	glutSpecialFunc(teclasEspeciales);
 	glutReshapeFunc(redimensionar);
-	cargar_textura();//agregada fase2
 	glutMainLoop();
 	liberarGrafo(mallaFacial, totalNodos, CAPACIDAD);
 	printf("Memoria liberada exitosamente.\n");

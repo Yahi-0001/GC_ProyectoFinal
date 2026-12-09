@@ -168,3 +168,7 @@ introducción o transición usando keyframes con duración entre 1.5 y 3 minutos
   - [ ] Mantener los acertijos con una complejidad sencilla para asegurar su funcionamiento dentro del tiempo de desarrollo.
   - [ ] Limitar la entrega inicial a 1 nivel jugable + jefe final (dejando los 3 niveles planeados y las vistas restringidas del mapa como expansión futura si alcanza el tiempo).
   - [ ] Implementar un combate final sencillo y funcional, con posibilidad de hacerlo más elaborado si sobra tiempo antes de la entrega.
+
+## Actualización fase 3
+
+La malla incluye cierre posterior y cuencas oculares. Consultar `../../LEEME_MALLA.md` y ejecutar `make test` desde esta carpeta. Las cantidades originales descritas anteriormente corresponden a la versión anterior al cierre.

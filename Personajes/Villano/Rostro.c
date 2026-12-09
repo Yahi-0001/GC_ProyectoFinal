@@ -1,4 +1,5 @@
-#include "rostro.h"
+#include "Rostro.h"
+#include <math.h>
 
 NODO mallaFacial[CAPACIDAD];
 int totalNodos = 0;
@@ -7,22 +8,22 @@ int estadoExpresion = 1; //default rostro serio
 // se pasó como una variable global devido a que la función display no puede llamarla en los parámetros
 int conexiones[][3] = {
   //oreja
-	{40, 39, 34},
-	{34, 41, 40},
-	{41, 34, 42},
+	{34, 39, 40},
+	{40, 41, 34},
+	{42, 34, 41},
 	{34, 42, 33},
 
 	//cejas
-	{20, 19, 22},
+	{22, 19, 20},
 	{19, 22, 18},
 	{18, 22, 17},
-	{22, 17, 21},
+	{21, 17, 22},
 
 	//nariz
 	{3, 23, 4},
-	{23, 4, 24},
+	{24, 4, 23},
 	{26, 6, 5},
-	{24, 4, 25},
+	{25, 4, 24},
 	{25, 5, 4},
 
 	//labio superior
@@ -38,7 +39,7 @@ int conexiones[][3] = {
 	
 	//labio inferior
 	//{27, 30, 29}, {30, 29, 9}, {29, 8, 9},
-	{30, 29, 9},
+	{9, 29, 30},
 	{27, 30, 52},
 	{30, 51, 52},
 	{30, 29, 51},
@@ -46,70 +47,115 @@ int conexiones[][3] = {
 	{9, 8, 50},
 	
 	// relleno triangulos por arriba de las cejas
-	{0, 1, 46},
-	{1, 2, 46},
-	{2, 3, 17},
+	{46, 1, 0},
+	{46, 2, 1},
+	{17, 3, 2},
 	{3, 17, 21},
-	{0, 46, 38}, 
-	{38, 46, 44},
+	{38, 46, 0}, 
+	{44, 46, 38},
 	{38, 37, 44},
 	{37, 36, 44},
-	{36, 44, 19},
+	{19, 44, 36},
 	{44, 19, 18},
-	{18, 44, 46},
-	{18, 46, 17},
+	{46, 44, 18},
+	{17, 46, 18},
 	{36, 20, 19},
 	{36, 35, 20},
-	{46, 2, 17},
-	{20, 22, 12},
+	{17, 2, 46},
+	{12, 22, 20},
 	
 	//relleno triangulos de los ojos y de la nariz
-	{35, 20, 11},
+	{11, 20, 35},
 	{20, 11, 12},
-	{12, 22, 21},
-	{12, 21, 13},
-	{13, 21, 14},
+	{21, 22, 12},
+	{13, 21, 12},
+	{14, 21, 13},
 	{21, 14, 3},
 	{3, 14, 23},
 	{23, 14, 24},
-	{14, 24, 47},
+	{47, 24, 14},
 	{47, 14, 15},
-	{16, 15, 47},
+	{47, 15, 16},
 	{16, 45, 47},
-	{11, 16, 45},
-	{45, 39, 11},
+	{45, 16, 11},
+	{11, 39, 45},
 	{39, 34, 45},
-	{39, 35, 11},
-	{47, 5, 26},
+	{11, 35, 39},
+	{26, 5, 47},
 	{47, 25, 24},
 
 	//relleno triangulos debajo de la nariz y labios superiores
-	{34, 45, 33},
+	{33, 45, 34},
 	{45, 33, 47},
 	{47, 33, 48},
-	{48, 47, 27},
-	{47, 25, 5},
+	{27, 47, 48},
+	{5, 25, 47},
 
 	//relleno triangulos por debajo del labio inferior
-	{33, 48, 32},
+	{32, 48, 33},
 	{48, 32, 27},
-	{ 27, 32, 31},
-	{27, 30, 31},
+	{27, 32, 31},
+	{31, 30, 27},
 	{30, 31, 43},
-	{30, 9, 43},
-	{31, 43, 10},
+	{43, 9, 30},
+	{10, 43, 31},
 
 	//colmillos
-	{8, 49, 7},
+	{7, 49, 8},
 	{49, 50, 8} ,
-	{ 49, 50, 29},
+	{29, 50, 49},
 	{49, 28, 29},
 	{29, 28, 54},
 	{54, 51, 29}, 
 	{54, 53, 51}, 
 	{52, 53, 27},
-	{52, 53, 51}
+	{51, 53, 52},
 
+	/* cierre posterior: anillo lateral y superficie de la nuca */
+	{55, 38, 0},
+	{55, 56, 38},
+	{56, 37, 38},
+	{56, 57, 37},
+	{57, 36, 37},
+	{57, 58, 36},
+	{58, 35, 36},
+	{58, 59, 35},
+	{59, 39, 35},
+	{59, 60, 39},
+	{60, 40, 39},
+	{60, 61, 40},
+	{61, 41, 40},
+	{61, 62, 41},
+	{62, 42, 41},
+	{62, 63, 42},
+	{63, 33, 42},
+	{63, 64, 33},
+	{64, 32, 33},
+	{64, 65, 32},
+	{65, 31, 32},
+	{65, 66, 31},
+	{66, 10, 31},
+	{66, 67, 10},
+	{68, 56, 55},
+	{68, 57, 56},
+	{68, 58, 57},
+	{68, 59, 58},
+	{68, 60, 59},
+	{68, 61, 60},
+	{68, 62, 61},
+	{68, 63, 62},
+	{68, 64, 63},
+	{68, 65, 64},
+	{68, 66, 65},
+	{68, 67, 66},
+
+	/* cierre de la cuenca: conserva el ojo como elemento visual */
+	{69, 12, 11},
+	{69, 13, 12},
+	{69, 14, 13},
+	{69, 15, 14},
+	{69, 16, 15},
+	{69, 11, 16}
 };
 
 int totalConexiones = sizeof(conexiones) / sizeof(conexiones[0]);
@@ -138,12 +184,12 @@ int lecturaArchivo(NODO *catalogo, int *total)
 	else
 	{
 		
-		while(fgets(linea,sizeof(linea), archivo) != NULL)
+		while(i < CAPACIDAD && fgets(linea,sizeof(linea), archivo) != NULL)
 		{
 			float temp_x, temp_y, temp_z; //se agrega profundidad
 			char temp_zona[40]; // variable temporal para guardar la zona
 			
-			if(sscanf(linea, "%f %f %f %s", &temp_x, &temp_y, &temp_z, temp_zona) == 4)
+			if(sscanf(linea, "%f %f %f %39s", &temp_x, &temp_y, &temp_z, temp_zona) == 4)
 			{
 				catalogo[i].key = i;
 				catalogo[i].coordenada.x = temp_x;
@@ -363,7 +409,7 @@ void obtenerTraslacion(int id, float *tx, float *ty, float *tz)
 			*tz =  0.012f;
 		}
 		// Dientes
-		else if (id >= 49) {
+		else if (id >= 49 && id <= 54) {
 			*tx = -0.020f;
 			*ty = -0.110f;
 			*tz = -0.180f;
@@ -377,3 +423,57 @@ void obtenerTraslacion(int id, float *tx, float *ty, float *tz)
 	}
 }
 
+
+/* interpola los desplazamientos sobre la malla original sin modificarla */
+PUNTO verticeFacial(int id,int reflejo,int origen,int destino,float mezcla)
+{
+	PUNTO p = mallaFacial[id].coordenada;
+	float ax,ay,az,bx,by,bz;
+	int anterior = estadoExpresion;
+	mezcla = fmaxf(0.0f,fminf(1.0f,mezcla));
+	estadoExpresion = origen;
+	obtenerTraslacion(id,&ax,&ay,&az);
+	estadoExpresion = destino;
+	obtenerTraslacion(id,&bx,&by,&bz);
+	estadoExpresion = anterior;
+	p.x = (p.x+ax+(bx-ax)*mezcla)*reflejo;
+	p.y += ay+(by-ay)*mezcla;
+	p.z += az+(bz-az)*mezcla;
+	return p;
+}
+
+/* invierte el orden de los vertices al reflejar para mantener normales exteriores */
+void trianguloFacial(int indice,int reflejo,int origen,int destino,float mezcla,PUNTO puntos[3],int ids[3])
+{
+	for(int j = 0; j < 3; j++)
+	{
+		int k = (reflejo < 0 && j != 0) ? 3-j : j;
+		ids[j] = conexiones[indice][k];
+		puntos[j] = verticeFacial(ids[j],reflejo,origen,destino,mezcla);
+	}
+}
+
+/* obtiene la normal exterior unitaria por producto cruz; no inventa normales */
+int normalFacial(PUNTO a,PUNTO b,PUNTO c,PUNTO *normal)
+{
+	float x = (b.y-a.y)*(c.z-a.z)-(b.z-a.z)*(c.y-a.y);
+	float y = (b.z-a.z)*(c.x-a.x)-(b.x-a.x)*(c.z-a.z);
+	float z = (b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
+	float longitud = sqrtf(x*x+y*y+z*z);
+	if(!isfinite(longitud) || longitud < 1e-8f) return 0;
+	normal->x = x/longitud;
+	normal->y = y/longitud;
+	normal->z = z/longitud;
+	return 1;
+}
+
+/* conserva las franjas de la textura original y oscurece las cuencas nuevas */
+void texturaFacial(int triangulo,int id,float *u,float *v)
+{
+	*u = (mallaFacial[id].coordenada.x+1.0f)/2.0f;
+	*v = 0.5f;
+	if(triangulo >= 4 && triangulo <= 7) { *u = 0.5f; *v = 0.85f; }
+	else if((triangulo >= 14 && triangulo <= 25) || triangulo >= INICIO_CUENCA)
+	{ *u = 0.5f; *v = 0.25f; }
+	else if(triangulo >= 72 && triangulo <= 80) { *u = 0.5f; *v = 0.05f; }
+}
