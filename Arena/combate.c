@@ -1,7 +1,16 @@
 #include <math.h>
 #include <stdlib.h>
+#include "../Motor/motorJuego.h"
 #include "arena.h"
 #include "combate.h"
+
+/* mundo fisico del jugador en la arena */
+static MotorJuego motorArena={0};
+static int cierreRegistrado=0;
+static void cerrarMotorArena(void)
+{
+	motorCerrar(&motorArena);
+}
 
 /* posiciones compartidas por el dibujo y las colisiones de las columnas */
 const float columnas[TOTAL_COLUMNAS][2] = {
@@ -59,6 +68,12 @@ void iniciarCombate(Combate *combate)
 	combate->tiempoAtaque = INTERVALO_ESFERA;
 	combate->tiempoContacto = 0;
 	combate->estado = COMBATIENDO;
+	if(!cierreRegistrado)
+	{
+		atexit(cerrarMotorArena);
+		cierreRegistrado=1;
+	}
+	motorAbrir(&motorArena,"../Motor/arena.json");
 }
 
 /* mueve al jugador en x y z sin atravesar las paredes o columnas */
@@ -78,32 +93,17 @@ void moverJugadorArena(Combate *combate,float avance,float lateral,float delta)
 
 	float radianes = combate->angulo*PI/180.0f;
 	float velocidad = 5.0f;
-	float x = (sinf(radianes)*avance+cosf(radianes)*lateral)*velocidad*delta;
-	float z = (-cosf(radianes)*avance+sinf(radianes)*lateral)*velocidad*delta;
-
-	/* pasos pequeños para evitar atravesar un objeto */
-	int pasos = (int)ceilf(hypotf(x,z)/0.15f);
-	if(pasos < 1)
-	{
-		pasos = 1;
-	}
-	x /= pasos;
-	z /= pasos;
-
-	for(int i = 0; i < pasos; i++)
-	{
-		if(posicionLibreArena(combate->jugadorX+x,combate->jugadorZ,RADIO_JUGADOR))
-		{
-			combate->jugadorX += x;
-		}
-		if(posicionLibreArena(combate->jugadorX,combate->jugadorZ+z,RADIO_JUGADOR))
-		{
-			combate->jugadorZ += z;
-		}
-	}
+	float vx = (sinf(radianes)*avance+cosf(radianes)*lateral)*velocidad;
+	float vz = (-cosf(radianes)*avance+sinf(radianes)*lateral)*velocidad;
+	motorMover(&motorArena,vx,vz,delta,&combate->jugadorX,&combate->jugadorZ);
 }
 
 /* crea un proyectil y lo inserta al inicio de la lista enlazada */
+/* Crea dinamicamente un proyectil que parte desde la
+   posicion del jugador y sigue la direccion hacia la
+   que esta mirando. Inserta el proyectil al inicio de
+   una lista enlazada y establece un tiempo de espera
+   de 0.25 segundos para controlar la frecuencia de disparo. */
 int disparar(Combate *combate)
 {
 	if(combate->estado != COMBATIENDO || combate->tiempoDisparo > 0)
@@ -134,6 +134,12 @@ int disparar(Combate *combate)
 }
 
 /* mueve al villano hacia el jugador y hacia los lados sin atravesar columnas */
+/* Controla el movimiento del villano calculando la
+   direccion y distancia respecto al jugador. Utiliza
+   un vector unitario para acercarse, un vector perpendicular
+   para desplazarse lateralmente y una funcion seno para
+   simular saltos. Comprueba las colisiones antes de
+   actualizar su posicion para evitar atravesar obstaculos. */
 static void moverVillanoArena(Combate *combate,float delta)
 {
 	float x = combate->jugadorX-combate->villanoX;
@@ -168,6 +174,12 @@ static void moverVillanoArena(Combate *combate,float delta)
 }
 
 /* crea una esfera dirigida hacia la posicion actual del jugador */
+/* Genera un proyectil enemigo desde la parte frontal
+   del villano hacia la posicion actual del jugador.
+   Calcula y normaliza el vector de direccion en los
+   tres ejes, inserta el proyectil en la lista enlazada
+   y reinicia el temporizador que controla la frecuencia
+   de los ataques del villano. */
 static void lanzarEsfera(Combate *combate)
 {
 	if(combate->tiempoAtaque > 0)
@@ -224,6 +236,14 @@ static void daniarJugador(Combate *combate)
 }
 
 /* actualiza ambos tipos de proyectiles y elimina los que chocan o caducan */
+/* Recorre la lista enlazada de proyectiles y actualiza
+   sus posiciones de acuerdo con su direccion, velocidad
+   y tiempo de vida. Divide el desplazamiento en pasos
+   pequenos para mejorar la deteccion de colisiones.
+   Comprueba los impactos contra obstaculos y personajes,
+   aplica el danio correspondiente y elimina los proyectiles
+   que chocan o caducan. Tambien verifica si el combate
+   termina en victoria o derrota. */
 static void actualizarProyectiles(Combate *combate,float delta)
 {
 	Proyectil **aux = &combate->proyectiles;

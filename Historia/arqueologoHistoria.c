@@ -1,42 +1,15 @@
 #include <GL/freeglut.h>
 #include <math.h>
 #include "arqueologoHistoria.h"
+#include "../Graficos/graficos.h"
 
-#define TAM_TEXTURA 32
 #define PI 3.14159265
 
 static GLuint texturaTela;
 
 void cargarTexturaA(void)
 {
-	GLubyte imagen[TAM_TEXTURA][TAM_TEXTURA][3];
-
-	for(int i = 0; i < TAM_TEXTURA ; i++)
-	{
-		for(int j = 0; j < TAM_TEXTURA; j++)
-		{
-			int valor = ((i + j) % 2 == 0) ? 245 : 210;
-			if (i % 8 == 0 || j % 8 == 0)
-			{
-				valor = 180;
-			}
-
-			imagen[i][j][0] = valor;
-			imagen[i][j][1] = valor;
-			imagen[i][j][2] = valor;
-		}
-	}
-
-	glGenTextures(1, &texturaTela);
-	glBindTexture(GL_TEXTURE_2D, texturaTela);
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
-
-	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, TAM_TEXTURA, TAM_TEXTURA, 0, GL_RGB, GL_UNSIGNED_BYTE, imagen);
-
-	glBindTexture(GL_TEXTURE_2D, 0);
+	if(!texturaTela) texturaTela=cargarTexturaGC(TEX_TELA);
 }
 
 void liberarTexturaA(void)
@@ -48,16 +21,8 @@ void liberarTexturaA(void)
 //materiales
 static void material(float r, float g, float b, float brillo)
 {
-	GLfloat ambiente[] = {r* 0.35f, g * 0.35f, b * 0.35f, 1.0f};
-	GLfloat difusa[] = {r,g,b,1.0f};
-	float intensidad = brillo/128.0f;
-	GLfloat especular[] = {intensidad, intensidad, intensidad, 1.0f};
-
-	glMaterialfv(GL_FRONT_AND_BACK, GL_AMBIENT, ambiente);
-	glMaterialfv(GL_FRONT_AND_BACK, GL_DIFFUSE, difusa);
-	glMaterialfv(GL_FRONT_AND_BACK, GL_SPECULAR, especular);
-	glMaterialf(GL_FRONT_AND_BACK, GL_SHININESS, brillo);
-
+	/* tela mate, piel con reflejo moderado, hebilla y arma metalicas */
+	materialGC(r,g,b,.35f,brillo>=50?.70f:brillo>=15?.20f:.07f,brillo);
 	glColor3f(r,g,b);
 }
 

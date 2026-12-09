@@ -3,6 +3,7 @@
 #include <GL/freeglut.h>
 #include <GL/glu.h>
 #include "historia.h"
+#include "../Graficos/graficos.h"
 #include "caraHumana.h"
 #include "arqueologoHistoria.h"
 #include "../Arena/villanoArena.h"
@@ -10,12 +11,22 @@
 
 #define PI_H 3.14159265f
 
+static GLuint piedraHistoria,pisoHistoria,pastoHistoria,telaHistoria;
+
 /* carga los dos recursos independientes de la historia */
 int iniciarHistoria(void)
 {
-	if(!iniciarCaraHumana()) return 0;
+	int cara=iniciarCaraHumana();
 	cargarTexturaA();
-	return 1;
+	piedraHistoria=cargarTexturaGC(TEX_PIEDRA);
+	pisoHistoria=cargarTexturaGC(TEX_PISO);
+	pastoHistoria=cargarTexturaGC(TEX_PASTO);
+	telaHistoria=cargarTexturaGC(TEX_TELA);
+	verificarGraficosGC("Historia piedra",piedraHistoria);
+	verificarGraficosGC("Historia piso",pisoHistoria);
+	verificarGraficosGC("Historia pasto",pastoHistoria);
+	verificarGraficosGC("Historia tela",telaHistoria);
+	return cara;
 }
 
 /* libera los recursos graficos antes de cerrar la ventana */
@@ -23,6 +34,11 @@ void liberarHistoria(void)
 {
 	liberarCaraHumana();
 	liberarTexturaA();
+	glDeleteTextures(1,&piedraHistoria);
+	glDeleteTextures(1,&pisoHistoria);
+	glDeleteTextures(1,&pastoHistoria);
+	glDeleteTextures(1,&telaHistoria);
+	piedraHistoria=pisoHistoria=pastoHistoria=telaHistoria=0;
 }
 
 /* limita una fraccion de interpolacion */
@@ -45,6 +61,16 @@ static void cubo(float x,float y,float z,float a,float h,float p,float r,float g
 		glTranslatef(x,y,z);
 		glScalef(a,h,p);
 		glutSolidCube(1);
+	glPopMatrix();
+}
+
+/* texturiza piedra, piso y tela sin cambiar dimensiones ni posiciones */
+static void cuboHistoria(float x,float y,float z,float a,float h,float p,float r,float g,float b,GLuint textura)
+{
+	materialArena(r,g,b,12);
+	glPushMatrix();
+		glTranslatef(x,y,z);
+		cuboTexturizadoGC(a,h,p,textura,.5f);
 	glPopMatrix();
 }
 
@@ -74,10 +100,10 @@ static void camara(int ancho,int alto,float x,float y,float z,float tx,float ty,
 	glMatrixMode(GL_MODELVIEW);
 	glLoadIdentity();
 	gluLookAt(x,y,z,tx,ty,tz,0,1,0);
-	GLfloat luz0[]={0.4f,1,0.6f,0}, luz1[]={x,y,z,1};
-	glEnable(GL_DEPTH_TEST); glEnable(GL_LIGHTING); glEnable(GL_LIGHT0); glEnable(GL_LIGHT1);
-	glLightfv(GL_LIGHT0,GL_POSITION,luz0);
-	glLightfv(GL_LIGHT1,GL_POSITION,luz1);
+	float dx=x-tx,dy=y-ty,dz=z-tz;
+	float d=fmaxf(.1f,sqrtf(dx*dx+dy*dy+dz*dz));
+	glEnable(GL_DEPTH_TEST);
+	lucesGC(LUZ_HISTORIA,tx+2.6f*dx/d,ty+2.6f*dy/d+.6f,tz+2.6f*dz/d);
 	glDisable(GL_TEXTURE_2D);
 }
 
@@ -93,22 +119,22 @@ static void cielo(void)
 /* sala del altar con columnas, suelo y pedestal */
 static void templo(void)
 {
-	cubo(0,-0.15f,0,14,0.3f,16,0.46f,0.35f,0.23f);
+	cuboHistoria(0,-0.15f,0,14,0.3f,16,0.66f,0.53f,0.40f,pisoHistoria);
 	for(int i=-5;i<=5;i++)
 	{
-		cubo(i*1.25f,1.5f,-5,1.23f,3,0.5f,0.55f,0.42f,0.30f);
+		cuboHistoria(i*1.25f,1.5f,-5,1.23f,3,0.5f,0.55f,0.42f,0.30f,piedraHistoria);
 	}
 	for(int lado=-1;lado<=1;lado+=2)
 	{
 		for(int i=0;i<3;i++)
 		{
-			cubo(lado*4.5f,1.65f,-3+i*3,0.9f,3.3f,0.9f,0.65f,0.51f,0.35f);
-			cubo(lado*4.5f,0.2f,-3+i*3,1.2f,0.4f,1.2f,0.53f,0.39f,0.24f);
+			cuboHistoria(lado*4.5f,1.65f,-3+i*3,0.9f,3.3f,0.9f,0.65f,0.51f,0.35f,piedraHistoria);
+			cuboHistoria(lado*4.5f,0.2f,-3+i*3,1.2f,0.4f,1.2f,0.53f,0.39f,0.24f,piedraHistoria);
 		}
 	}
-	cubo(0,0.45f,0,1.4f,0.9f,1.2f,0.53f,0.4f,0.25f);
-	cubo(0,0.95f,0,1.7f,0.15f,1.5f,0.68f,0.54f,0.35f);
-	cubo(0,0.6f,-3,2.2f,1.2f,1.5f,0.53f,0.47f,0.40f);
+	cuboHistoria(0,0.45f,0,1.4f,0.9f,1.2f,0.53f,0.4f,0.25f,piedraHistoria);
+	cuboHistoria(0,0.95f,0,1.7f,0.15f,1.5f,0.68f,0.54f,0.35f,piedraHistoria);
+	cuboHistoria(0,0.6f,-3,2.2f,1.2f,1.5f,0.53f,0.47f,0.40f,piedraHistoria);
 }
 
 /* coloca la cara original humana o monstruosa en el mundo */
@@ -126,14 +152,14 @@ static void rostro(float x,float y,float z,float escala,int humano,int a,int b,f
 static void persona(float x,float z,float brazo,int hostil)
 {
 	float r=hostil?0.28f:0.55f,g=hostil?0.18f:0.43f,b=hostil?0.17f:0.31f;
-	cubo(x,0.85f,z,0.40f,0.70f,0.25f,r,g,b);
+	cuboHistoria(x,0.85f,z,0.40f,0.70f,0.25f,r,g,b,telaHistoria);
 	for(int l=-1;l<=1;l+=2)
 	{
-		cubo(x+l*0.11f,0.27f,z,0.15f,0.54f,0.20f,r,g,b);
+		cuboHistoria(x+l*0.11f,0.27f,z,0.15f,0.54f,0.20f,r,g,b,telaHistoria);
 		glPushMatrix();
 			glTranslatef(x+l*0.26f,1.15f,z);
 			glRotatef(l*brazo,0,0,1);
-			cubo(0,-0.25f,0,0.13f,0.52f,0.15f,r,g,b);
+			cuboHistoria(0,-0.25f,0,0.13f,0.52f,0.15f,r,g,b,telaHistoria);
 		glPopMatrix();
 	}
 	materialArena(0.75f,0.56f,0.39f,5);
@@ -232,11 +258,11 @@ static void pantalla(int ancho,int alto,const char *titulo,const char *frase,flo
 }
 
 /* historia continua: comienza despues de los 12 segundos del derrumbe */
-void dibujarHistoria(float t,int ancho,int alto)
+void dibujarHistoria(TramoCine tramo,float t,int ancho,int alto)
 {
 	const char *titulo="EL DIOS CAIDO", *frase="";
 	float flash=0, negro=0;
-	if(t<14)
+	if(tramo==TRAMO_ARQUEOLOGO)
 	{
 		float m=unidad(t/12), z=mezcla(5.3f,1.45f,m);
 		camara(ancho,alto,mezcla(4.8f,3.6f,m),2.8f,mezcla(7.6f,4.0f,m),0,1.45f,z*0.5f);
@@ -245,7 +271,7 @@ void dibujarHistoria(float t,int ancho,int alto)
 		dibujarDiamante(0.43f,1.05f,z-0.32f,t,0.23f);
 		frase="El arqueologo ha encontrado el diamante perdido.";
 	}
-	else if(t<26)
+	else if(tramo==TRAMO_ALTAR)
 	{
 		float m=unidad((t-14)/8);
 		camara(ancho,alto,mezcla(3.6f,1.0f,(t-14)/12),mezcla(2.8f,2.5f,(t-14)/12),4.0f,0,mezcla(1.0f,2.5f,(t-14)/12),mezcla(0,-3,(t-14)/12));
@@ -256,23 +282,25 @@ void dibujarHistoria(float t,int ancho,int alto)
 		frase=t<22?"Coloca el diamante en el pedestal.":"La estatua guarda la historia de una antigua deidad.";
 		flash=unidad((t-25)/1);
 	}
-	else if(t<43)
+	else if(tramo==TRAMO_DESCENSO)
 	{
 		float m=unidad((t-26)/15), y=mezcla(5.7f,2.45f,m);
 		camara(ancho,alto,mezcla(1.8f,0.4f,m),mezcla(4.3f,2.4f,m),8,0,y,0);
 		cielo();
-		cubo(0,-0.15f,0,15,0.3f,15,0.42f,0.62f,0.43f);
+		lucesGC(LUZ_RECUERDO,0,4.0f,3.0f);
+		cuboHistoria(0,-0.15f,0,15,0.3f,15,0.65f,0.86f,0.65f,pastoHistoria);
 		rostro(0,y,0,1.4f,1,1,2,m,0);
 		for(int i=0;i<6;i++) persona((i-2.5f)*1.15f,1.0f,45,0);
 		frase="Hace mucho tiempo, una deidad descendio del cielo.";
 		flash=1-unidad((t-26)/1.5f);
 	}
-	else if(t<60)
+	else if(tramo==TRAMO_AYUDA)
 	{
 		float m=unidad((t-43)/17);
 		camara(ancho,alto,mezcla(-2.0f,2.0f,m),2.6f,7.5f,0,1.9f,0);
 		cielo();
-		cubo(0,-0.15f,0,15,0.3f,15,0.42f,0.62f,0.43f);
+		lucesGC(LUZ_RECUERDO,0,4.0f,3.0f);
+		cuboHistoria(0,-0.15f,0,15,0.3f,15,0.65f,0.86f,0.65f,pastoHistoria);
 		rostro(0,2.5f,0,1.4f,1,2,2,0,0);
 		for(int i=0;i<6;i++)
 		{
@@ -284,21 +312,28 @@ void dibujarHistoria(float t,int ancho,int alto)
 		}
 		frase=t<51?"Amaba a los humanos y los protegia.":"Les dio alimento, refugio y esperanza.";
 	}
-	else if(t<78)
+	else if(tramo==TRAMO_TRAICION)
 	{
 		float m=unidad((t-60)/10);
 		camara(ancho,alto,mezcla(2.5f,0.5f,m),2.5f,7.5f,0,1.9f,0);
-		cubo(0,-0.15f,0,15,0.3f,15,0.33f,0.26f,0.22f);
+		cuboHistoria(0,-0.15f,0,15,0.3f,15,0.63f,0.56f,0.50f,pisoHistoria);
 		rostro(0,2.3f,0,1.25f,1,2,4,m,0);
 		for(int i=0;i<6;i++) persona((i-2.5f)*1.05f,mezcla(2.4f,0.95f,m),105,1);
 		if(t>64) cuerdas(2.3f,unidad((t-64)/8));
 		frase=t<69?"Pero el miedo se apodero de los humanos.":"Lo traicionaron, lo ataron y lo encerraron.";
 	}
-	else if(t<95)
+	else if(tramo==TRAMO_TRANSFORMACION)
 	{
 		float m=unidad((t-78)/17), cambio=unidad((t-84)/5);
-		camara(ancho,alto,mezcla(1.8f,0,m),2.4f,mezcla(7.5f,5,m),0,2.2f,0);
-		cubo(0,-0.15f,0,14,0.3f,15,0.3f,0.21f,0.17f);
+		/* orbita completa cuando aparece el monstruo: perfil, nuca y frente */
+		if(t>=86.5f)
+		{
+			float giro=0.13f+6.2831853f*unidad((t-86.5f)/8.5f);
+			float radio=mezcla(6.4f,4.8f,unidad((t-86.5f)/8.5f));
+			camara(ancho,alto,radio*sinf(giro),2.65f,radio*cosf(giro),0,2.3f,-0.12f);
+		}
+		else camara(ancho,alto,mezcla(1.8f,0,m),2.4f,mezcla(7.5f,5,m),0,2.2f,0);
+		cuboHistoria(0,-0.15f,0,14,0.3f,15,0.59f,0.48f,0.42f,pisoHistoria);
 		if(cambio<0.5f) rostro(0,2.3f,0,1.25f,1,4,3,unidad(cambio*2),0);
 		else rostro(0,2.3f,0,1.25f,0,4,3,unidad((cambio-0.5f)*2),0);
 		if(t<90) cuerdas(2.3f,1);
@@ -324,7 +359,7 @@ void dibujarVictoria(float t,int ancho,int alto)
 {
 	float m=unidad(t/6), cambio=unidad((t-2)/4);
 	camara(ancho,alto,mezcla(2,0,m),2.3f,mezcla(6.5f,5.4f,m),0,2,0);
-	cubo(0,-0.15f,0,14,0.3f,14,0.43f,0.33f,0.22f);
+	cuboHistoria(0,-0.15f,0,14,0.3f,14,0.73f,0.60f,0.47f,pisoHistoria);
 	if(t<8)
 	{
 		if(cambio<0.5f) rostro(0,2,0,1.3f,0,3,4,cambio*2,0);

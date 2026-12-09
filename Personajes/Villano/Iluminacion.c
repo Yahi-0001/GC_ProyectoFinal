@@ -17,7 +17,7 @@ void init(void)
 {
   glClearColor(0.10f, 0.10f, 0.14f, 1.0f); // Fondo azul oscuro / gris pizarra
   glEnable(GL_DEPTH_TEST);
-  glEnable(GL_LESS);
+  glDepthFunc(GL_LESS);
 
   // renderizado
   glShadeModel(GL_SMOOTH);

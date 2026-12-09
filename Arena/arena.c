@@ -1,92 +1,46 @@
 #include <GL/freeglut.h>
 #include "arena.h"
+#include "../Graficos/graficos.h"
 
-#define TAM_TEXTURA 64
 
-static GLuint texturaLadrillo,texturaPiso;
+static GLuint texturaLadrillo,texturaPiso,texturaPuerta;
 
-/* genera las texturas de ladrillos y piedra utilizando arreglos de pixeles */
+/* Carga las texturas de ladrillo, piso y madera mediante
+   las funciones del modulo de graficos, guarda sus
+   identificadores y verifica que se hayan cargado
+   correctamente para utilizarlas en la arena. */
 void cargarTexturasArena(void)
 {
-	GLubyte imagen[TAM_TEXTURA][TAM_TEXTURA][3];
-	GLuint texturas[2];
-	glGenTextures(2,texturas);
-	texturaLadrillo = texturas[0];
-	texturaPiso = texturas[1];
-
-	for(int k = 0; k < 2; k++)
-	{
-		for(int i = 0; i < TAM_TEXTURA; i++)
-		{
-			for(int j = 0; j < TAM_TEXTURA; j++)
-			{
-				int ruido = (i*17+j*13+i*j*3)%22;
-				int junta = k == 0 ? (i%16 < 2 || (j+(i/16%2)*16)%32 < 2) : (i%32 < 2 || j%32 < 2);
-				imagen[i][j][0] = junta ? 65 : (k == 0 ? 145 : 148)+ruido;
-				imagen[i][j][1] = junta ? 53 : (k == 0 ? 99 : 129)+ruido;
-				imagen[i][j][2] = junta ? 44 : (k == 0 ? 70 : 106)+ruido;
-			}
-		}
-		glBindTexture(GL_TEXTURE_2D,texturas[k]);
-		glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
-		glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
-		glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_REPEAT);
-		glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_REPEAT);
-		glTexImage2D(GL_TEXTURE_2D,0,GL_RGB,TAM_TEXTURA,TAM_TEXTURA,0,GL_RGB,GL_UNSIGNED_BYTE,imagen);
-	}
-	glBindTexture(GL_TEXTURE_2D,0);
+	texturaLadrillo=cargarTexturaGC(TEX_MURO);
+	texturaPiso=cargarTexturaGC(TEX_PISO);
+	texturaPuerta=cargarTexturaGC(TEX_MADERA);
+	verificarGraficosGC("Arena",texturaLadrillo);
+	verificarGraficosGC("Piso arena",texturaPiso);
+	verificarGraficosGC("Puerta arena",texturaPuerta);
 }
 
-/* libera las texturas al cerrar la ventana */
+/* Elimina las texturas de la arena de la memoria grafica
+   mediante glDeleteTextures y establece sus identificadores
+   en cero para evitar utilizar recursos que ya fueron
+   liberados. */
 void liberarTexturasArena(void)
 {
 	glDeleteTextures(1,&texturaLadrillo);
 	glDeleteTextures(1,&texturaPiso);
-	texturaLadrillo = texturaPiso = 0;
+	glDeleteTextures(1,&texturaPuerta);
+	texturaLadrillo = texturaPiso = texturaPuerta = 0;
 }
 
 /* asigna las propiedades ambientales, difusas, especulares y de brillo */
 void materialArena(float r,float g,float b,float brillo)
 {
-	GLfloat ambiente[] = {r*0.35f,g*0.35f,b*0.35f,1};
-	GLfloat difusa[] = {r,g,b,1};
-	GLfloat especular[] = {brillo/128,brillo/128,brillo/128,1};
-	glMaterialfv(GL_FRONT_AND_BACK,GL_AMBIENT,ambiente);
-	glMaterialfv(GL_FRONT_AND_BACK,GL_DIFFUSE,difusa);
-	glMaterialfv(GL_FRONT_AND_BACK,GL_SPECULAR,especular);
-	glMaterialf(GL_FRONT_AND_BACK,GL_SHININESS,brillo);
+	materialGC(r,g,b,.35f,brillo>=40?.62f:brillo>=20?.25f:.09f,brillo);
 }
 
 /* dibuja un cubo con normales y coordenadas de textura en sus seis caras */
 static void cuboTextura(float ancho,float alto,float profundidad,GLuint textura)
 {
-	const GLfloat vertices[8][3] = {
-		{-0.5f,-0.5f,-0.5f},{0.5f,-0.5f,-0.5f},{0.5f,0.5f,-0.5f},{-0.5f,0.5f,-0.5f},
-		{-0.5f,-0.5f,0.5f},{0.5f,-0.5f,0.5f},{0.5f,0.5f,0.5f},{-0.5f,0.5f,0.5f}
-	};
-	const int caras[6][4] = {{4,5,6,7},{1,0,3,2},{5,1,2,6},{0,4,7,3},{7,6,2,3},{0,1,5,4}};
-	const GLfloat normales[6][3] = {{0,0,1},{0,0,-1},{1,0,0},{-1,0,0},{0,1,0},{0,-1,0}};
-	const GLfloat uv[4][2] = {{0,0},{1,0},{1,1},{0,1}};
-	float u[] = {ancho,ancho,profundidad,profundidad,ancho,ancho};
-	float v[] = {alto,alto,alto,alto,profundidad,profundidad};
-
-	glEnable(GL_TEXTURE_2D);
-	glBindTexture(GL_TEXTURE_2D,textura);
-	glPushMatrix();
-		glScalef(ancho,alto,profundidad);
-		glBegin(GL_QUADS);
-			for(int i = 0; i < 6; i++)
-			{
-				glNormal3fv(normales[i]);
-				for(int j = 0; j < 4; j++)
-				{
-					glTexCoord2f(uv[j][0]*u[i]/2,uv[j][1]*v[i]/2);
-					glVertex3fv(vertices[caras[i][j]]);
-				}
-			}
-		glEnd();
-	glPopMatrix();
-	glDisable(GL_TEXTURE_2D);
+	cuboTexturizadoGC(ancho,alto,profundidad,textura,.5f);
 }
 
 /* coloca un cubo texturizado en una posicion del escenario */
@@ -129,7 +83,11 @@ static void antorcha(float x,float z)
 	glPopMatrix();
 }
 
-/* dibuja el suelo, paredes, columnas y elementos decorativos de la arena */
+/* Construye el escenario completo de la arena utilizando
+   piezas texturizadas para formar el piso, las cuatro
+   paredes, una plataforma y una puerta decorativa.
+   Recorre un arreglo de coordenadas para colocar las
+   columnas y agrega cuatro antorchas como decoracion. */
 void dibujarArena(void)
 {
 	materialArena(0.85f,0.8f,0.72f,8);
@@ -147,8 +105,8 @@ void dibujarArena(void)
 	/* plataforma a ras del piso y puerta decorativa de entrada */
 	materialArena(0.95f,0.77f,0.43f,14);
 	pieza(15,0.005f,5,7,0.01f,5,texturaPiso);
-	materialArena(0.34f,0.20f,0.12f,12);
-	pieza(15,1.75f,29.04f,4,3.5f,0.08f,texturaLadrillo);
+	materialArena(0.85f,0.72f,0.58f,12);
+	pieza(15,1.75f,29.04f,4,3.5f,0.08f,texturaPuerta);
 
 	antorcha(1.15f,8);
 	antorcha(28.85f,8);

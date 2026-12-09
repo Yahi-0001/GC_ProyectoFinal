@@ -10,17 +10,11 @@
 /* posiciones x y z de las columnas */
 extern const float columnas[TOTAL_COLUMNAS][2];
 
-/* comprueba si una posicion esta libre de paredes y columnas */
-int posicionLibreArena(float x,float z,float radio);
 
-/* carga y libera las texturas del escenario */
+int posicionLibreArena(float x,float z,float radio);
 void cargarTexturasArena(void);
 void liberarTexturasArena(void);
-
-/* configura las propiedades de un material */
 void materialArena(float r,float g,float b,float brillo);
-
-/* dibuja el escenario completo */
 void dibujarArena(void);
 
 #endif

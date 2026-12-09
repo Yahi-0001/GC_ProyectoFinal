@@ -1,7 +1,19 @@
 #include <math.h>
 #include <string.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include "../Motor/motorJuego.h"
 #include "laberinto.h"
 #include "acertijos.h"
+
+/* mundo fisico de YAHAIRA y estado de los colisionadores de puertas */
+static MotorJuego motorLaberinto={0};
+static int puertasActivas[MAX_FILAS][MAX_COLUMNAS];
+static int salidaRegistrada=0;
+static void cerrarMotorLaberinto(void)
+{
+	motorCerrar(&motorLaberinto);
+}
 
 /* nivel 0 de la demostracion */
 static const char *nivel0[] = {
@@ -72,6 +84,14 @@ void cargarNivel(Laberinto *laberinto, int nivel)
 			}
 		}
 	}
+	/* el JSON contiene los mismos centros que la matriz del laberinto */
+	if(!salidaRegistrada)
+	{
+		atexit(cerrarMotorLaberinto);
+		salidaRegistrada=1;
+	}
+	motorAbrir(&motorLaberinto,nivel==0 ? "../Motor/nivel0.json" : "../Motor/nivel1.json");
+	for(int i=0;i<MAX_FILAS;i++) for(int j=0;j<MAX_COLUMNAS;j++) puertasActivas[i][j]=1;
 }
 
 /* convertimos las coordenadas del escenario en una fila y una columna */
@@ -104,40 +124,26 @@ int celdaLibre(const Laberinto *laberinto,int fila,int columna,int salidaAbierta
 	return celda != PARED && (celda != SALIDA || salidaAbierta);
 }
 
-/* revisar las esquinas para que no parezca que estamos atravesando paredes */
-static int posicionLibre(const Laberinto *laberinto,float x,float z,int salidaAbierta)
+/* sincroniza las puertas con los acertijos y mueve al jugador con YAHAIRA */
+void moverJugador(Laberinto *laberinto,float vx,float vz,float delta,int salidaAbierta)
 {
-	float radio = 0.28f;
-
-	for(int i = -1; i <= 1; i += 2)
+	for(int i=0;i<laberinto->filas;i++)
 	{
-		for(int j = -1; j <= 1; j += 2)
+		for(int j=0;j<laberinto->columnas;j++)
 		{
-			int fila = (int)floorf((z+i*radio)/TAM_CELDA);
-			int columna = (int)floorf((x+j*radio)/TAM_CELDA);
-
-			if(!celdaLibre(laberinto,fila,columna,salidaAbierta))
+			int celda=laberinto->mapa[i][j];
+			if(celda!=SALIDA && !(celda>=PREGUNTA && celda<=ALTAR)) continue;
+			int activo=!celdaLibre(laberinto,i,j,salidaAbierta);
+			if(activo!=puertasActivas[i][j])
 			{
-				return 0;
+				char nombre[32];
+				snprintf(nombre,sizeof(nombre),"celda_%d_%d",i,j);
+				motorActivar(&motorLaberinto,nombre,activo);
+				puertasActivas[i][j]=activo;
 			}
 		}
 	}
-
-	return 1;
-}
-
-/* mueve al jugador por separado en los ejes x y z si no hay una colision */
-void moverJugador(Laberinto *laberinto,float desplazamientoX,float desplazamientoZ,int salidaAbierta)
-{
-	if(posicionLibre(laberinto,laberinto->jugadorX+desplazamientoX,laberinto->jugadorZ,salidaAbierta))
-	{
-		laberinto->jugadorX += desplazamientoX;
-	}
-
-	if(posicionLibre(laberinto,laberinto->jugadorX,laberinto->jugadorZ+desplazamientoZ,salidaAbierta))
-	{
-		laberinto->jugadorZ += desplazamientoZ;
-	}
+	motorMover(&motorLaberinto,vx,vz,delta,&laberinto->jugadorX,&laberinto->jugadorZ);
 }
 
 /* utiliza una cola y la busqueda en anchura (BFS) desde el jugador para elegir la siguiente celda del villano */
@@ -216,7 +222,7 @@ void moverVillano(Laberinto *laberinto,float delta,int salidaAbierta)
 	}
 
 	float x,z;
-	float velocidad = laberinto->nivel == 0 ? 0.35f : 0.65f;
+	float velocidad = laberinto->nivel == 0 ? 0.55f : 0.85f;
 
 	if(laberinto->objetivoFila == -1)
 	{
@@ -290,4 +296,18 @@ void recogerReliquiaMapa(Laberinto *laberinto)
 	{
 		laberinto->mapa[fila][columna] = PASILLO;
 	}
+}
+
+/* estima el tiempo de captura siguiendo la ruta BFS, sin cambiar la partida */
+float tiempoHastaCaptura(const Laberinto *laberinto,int salidaAbierta)
+{
+	Laberinto copia=*laberinto;
+	if(jugadorAlcanzado(&copia)) return 0;
+	/* horizonte de 13 s: basta para la alerta y su rearme */
+	for(int i=1;i<=260;i++)
+	{
+		moverVillano(&copia,0.05f,salidaAbierta);
+		if(jugadorAlcanzado(&copia)) return i*0.05f;
+	}
+	return INFINITY;
 }

@@ -12,4 +12,10 @@ run: all
 	./$(TARGET)
 
 clean:
-	rm -f $(TARGET)
+	rm -f $(TARGET) pruebaMalla.exe
+.PHONY: test
+pruebaMalla.exe: pruebaMalla.c Rostro.c Rostro.h Grafo.h
+	$(CC) -std=c11 -Wall -Wextra pruebaMalla.c Rostro.c -o $@ -lm
+
+test: pruebaMalla.exe
+	./pruebaMalla.exe

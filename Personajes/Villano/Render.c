@@ -1,5 +1,5 @@
-#include "render.h"
-#include "textura.h" // Para usar texture_id
+#include "Render.h"
+#include "Textura.h" // Para usar texture_id
 #include <math.h>
 #include <stdlib.h>  // Para la función exit()
 
@@ -281,167 +281,27 @@ void display(void)
 	 por cada conexion lee las coordenadas de origen y destino
 	 tx y ty manda a llamar traslacion para que se mueva
 	*/
+	/* ambos lados comparten la misma orientacion y normalizacion */
 	glBegin(GL_TRIANGLES);
-	//glNormal3f(0.0f, 0.0f, 1.0f);
-
-	for(int i = 0; i < totalConexiones; i++)
+	for(int reflejo = 1; reflejo >= -1; reflejo -= 2)
 	{
-		int id1 = conexiones[i][0];
-		int id2 = conexiones[i][1];
-		int id3 = conexiones[i][2];
-
-		float tx1, ty1, tz1, tx2, ty2, tz2, tx3, ty3, tz3;
-		obtenerTraslacion(id1, &tx1, &ty1, &tz1);
-		obtenerTraslacion(id2, &tx2, &ty2, &tz2);
-		obtenerTraslacion(id3, &tx3, &ty3, &tz3);
-
-		float v1x = mallaFacial[id1].coordenada.x + tx1;
-		float v1y = mallaFacial[id1].coordenada.y + ty1;
-		float v1z = mallaFacial[id1].coordenada.z + tz1;
-
-		float v2x = mallaFacial[id2].coordenada.x + tx2;
-		float v2y = mallaFacial[id2].coordenada.y + ty2;
-		float v2z = mallaFacial[id2].coordenada.z + tz2;
-
-		float v3x = mallaFacial[id3].coordenada.x + tx3;
-		float v3y = mallaFacial[id3].coordenada.y + ty3;
-		float v3z = mallaFacial[id3].coordenada.z + tz3;
-
-		float nx = ((v2y - v1y) * (v3z - v1z)) - ((v2z - v1z) * (v3y - v1y));
-		float ny = ((v2z - v1z) * (v3x - v1x)) - ((v2x - v1x) * (v3z - v1z));
-		float nz = ((v2x - v1x) * (v3y - v1y)) - ((v2y - v1y) * (v3x - v1x));
-
-		if (nz < 0.0f) 
+		for(int i = 0; i < totalConexiones; i++)
 		{
-			nx = -nx;
-			ny = -ny;
-			nz = -nz;
+			PUNTO puntos[3],normal;
+			int ids[3];
+			trianguloFacial(i,reflejo,estadoExpresion,estadoExpresion,0,puntos,ids);
+			if(!normalFacial(puntos[0],puntos[1],puntos[2],&normal)) continue;
+			glNormal3f(normal.x,normal.y,normal.z);
+			for(int j = 0; j < 3; j++)
+			{
+				float u,v;
+				texturaFacial(i,ids[j],&u,&v);
+				glTexCoord2f(u,v);
+				glVertex3f(puntos[j].x,puntos[j].y,puntos[j].z);
+			}
 		}
-
-		glNormal3f(nx, ny, nz);
-
-		float u1, v1, u2, v2, u3, v3;
-
-		// Evaluamos qué triángulo es para saber de qué parte de la textura leer
-		if (i >= 4 && i <= 7) 
-		{
-			// cejas
-			u1 = u2 = u3 = 0.5f;
-			v1 = v2 = v3 = 0.85f;
-		}
-		else if (i >= 14 && i <= 25) 
-		{
-			// labios
-			u1 = u2 = u3 = 0.5f;
-			v1 = v2 = v3 = 0.25f;
-		}
-		else if (i >= 72 && i <= 80) 
-		{
-			// Colmillos / Dientes (Franja color hueso)
-			u1 = u2 = u3 = 0.5f;
-			v1 = v2 = v3 = 0.05f; 
-		}
-		else 
-		{
-			u1 = (mallaFacial[id1].coordenada.x + 1.0f) / 2.0f;
-			v1 = 0.5f; 
-			
-			u2 = (mallaFacial[id2].coordenada.x + 1.0f) / 2.0f;
-			v2 = 0.5f; 
-			
-			u3 = (mallaFacial[id3].coordenada.x + 1.0f) / 2.0f;
-			v3 = 0.5f; 
-		}
-
-		glTexCoord2f(u1, v1); 
-		glVertex3f(v1x, v1y, v1z);
-		glTexCoord2f(u2, v2); 
-		glVertex3f(v2x, v2y, v2z);
-		glTexCoord2f(u3, v3); 
-		glVertex3f(v3x, v3y, v3z);
 	}
 	glEnd();
-
-	glPushMatrix();
-	glScalef(-1.0f, 1.0f, 1.0f); 
-
-	glBegin(GL_TRIANGLES);
-	//glNormal3f(0.0f, 0.0f, 1.0f);
-	for(int i = 0; i < totalConexiones; i++)
-	{
-		int id1 = conexiones[i][0];
-		int id2 = conexiones[i][1];
-		int id3 = conexiones[i][2];
-
-		float tx1, ty1, tz1, tx2, ty2, tz2, tx3, ty3, tz3;
-		obtenerTraslacion(id1, &tx1, &ty1, &tz1);
-		obtenerTraslacion(id2, &tx2, &ty2, &tz2);
-		obtenerTraslacion(id3, &tx3, &ty3, &tz3);
-
-		float v1x = mallaFacial[id1].coordenada.x + tx1;
-		float v1y = mallaFacial[id1].coordenada.y + ty1;
-		float v1z = mallaFacial[id1].coordenada.z + tz1;
-
-		float v2x = mallaFacial[id2].coordenada.x + tx2;
-		float v2y = mallaFacial[id2].coordenada.y + ty2;
-		float v2z = mallaFacial[id2].coordenada.z + tz2;
-
-		float v3x = mallaFacial[id3].coordenada.x + tx3;
-		float v3y = mallaFacial[id3].coordenada.y + ty3;
-		float v3z = mallaFacial[id3].coordenada.z + tz3;
-
-		float nx = -(((v2y - v1y) * (v3z - v1z)) - ((v2z - v1z) * (v3y - v1y)));
-		float ny = ((v2z - v1z) * (v3x - v1x)) - ((v2x - v1x) * (v3z - v1z));
-		float nz = ((v2x - v1x) * (v3y - v1y)) - ((v2y - v1y) * (v3x - v1x));
-
-		if (nz < 0.0f) 
-		{
-			nx = -nx;
-			ny = -ny;
-			nz = -nz;
-		}
-		
-		glNormal3f(nx, ny, nz);
-
-		float u1, v1, u2, v2, u3, v3;
-
-		if (i >= 4 && i <= 7) 
-		{
-			u1 = u2 = u3 = 0.5f;
-			v1 = v2 = v3 = 0.85f;
-		}
-		else if (i >= 14 && i <= 25)
-		{
-			u1 = u2 = u3 = 0.5f;
-			v1 = v2 = v3 = 0.25f;
-		}
-		else if (i >= 72 && i <= 80) 
-		{
-			// Colmillos / Dientes (Franja color hueso)
-			u1 = u2 = u3 = 0.5f;
-			v1 = v2 = v3 = 0.05f; 
-		}
-		else 
-		{
-			u1 = (mallaFacial[id1].coordenada.x + 1.0f) / 2.0f;
-			v1 = 0.5f; 
-			
-			u2 = (mallaFacial[id2].coordenada.x + 1.0f) / 2.0f;
-			v2 = 0.5f; 
-			
-			u3 = (mallaFacial[id3].coordenada.x + 1.0f) / 2.0f;
-			v3 = 0.5f; 
-		}
-
-		glTexCoord2f(u1, v1); 
-		glVertex3f(v1x, v1y, v1z);
-		glTexCoord2f(u2, v2); 
-		glVertex3f(v2x, v2y, v2z);
-		glTexCoord2f(u3, v3); 
-		glVertex3f(v3x, v3y, v3z);
-	}
-	glEnd();
-	glPopMatrix(); // Restauramos el lienzo después de los triángulos
 
 	if(mostrar_malla == 1)
 	{
@@ -562,13 +422,13 @@ void display(void)
   
 
 	// ojo original
-	dibujarOjo(0.26f, 0.21f, 0.02f, 0.80f); // coordenada
+	dibujarOjo(0.26f, 0.21f, 0.065f, 0.80f); // coordenada
 
 	// Ojo izquierdo
 	glPushMatrix();
 	glScalef(-1.0f, 1.0f, 1.0f);
 
-	dibujarOjo(0.26f, 0.21f, 0.02f, 0.80f);
+	dibujarOjo(0.26f, 0.21f, 0.065f, 0.80f);
 	glPopMatrix();
 
 	glEnable(GL_DEPTH_TEST);
@@ -670,7 +530,7 @@ void dibujarCuencaOjoZombi(float cx, float cy, float cz, float rx, float ry, int
 // funcion par adibujar los 3 circulos de los ojos
 void dibujarOjo(float cx, float cy, float cz, float escala) 
 {
-	glDisable(GL_DEPTH_TEST);
+	glEnable(GL_DEPTH_TEST);
   glDisable(GL_LIGHTING);
   glDisable(GL_TEXTURE_2D);
 

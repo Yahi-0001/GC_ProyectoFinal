@@ -2,7 +2,7 @@
 #define RENDER_H
 
 #include <GL/freeglut.h>
-#include "rostro.h"
+#include "Rostro.h"
 
 extern float rot_x;
 extern float rot_y;

@@ -4,14 +4,24 @@
 #include <GL/freeglut.h>
 #include <GL/glu.h>
 #include "arena.h"
+#include "../Graficos/graficos.h"
+#include "../Interfaz/menu.h"
 #include "combate.h"
 #include "villanoArena.h"
 #include "../Historia/historia.h"
+#include "../Estructuras/pilaEstados.h"
 
 /* variables globales */
 Combate combate = {0};
 int anchoVentana = 1000, altoVentana = 720;
-int ultimoTiempo = 0, pausa = 0;
+int ultimoTiempo = 0;
+static PilaEstados pilaArena;
+static ColaCinematicas colaVictoria;
+
+static EstadoJuego estadoArena(void)
+{
+	return estadoSinPausa(&pilaArena);
+}
 int teclas[256], especiales[256];
 int rostroCargado = 0;
 float tiempoVictoria = 0;
@@ -23,7 +33,8 @@ void reiniciar(void)
 	tiempoVictoria = 0;
 	memset(teclas,0,sizeof(teclas));
 	memset(especiales,0,sizeof(especiales));
-	pausa = 0;
+	iniciarPila(&pilaArena,ESTADO_ARENA);
+	prepararCola(&colaVictoria,PROGRAMA_VICTORIA);
 }
 
 /* libera los recursos al cerrar la ventana */
@@ -39,24 +50,7 @@ void liberarRecursos(void)
 void init(void)
 {
 	glClearColor(0.13f,0.10f,0.08f,1);
-	glEnable(GL_DEPTH_TEST);
-	glEnable(GL_NORMALIZE);
-	glEnable(GL_LIGHTING);
-	glEnable(GL_LIGHT0);
-	glEnable(GL_LIGHT1);
-
-	GLfloat ambiente[] = {0.30f,0.27f,0.23f,1};
-	GLfloat difusa0[] = {0.78f,0.67f,0.56f,1};
-	GLfloat especular0[] = {0.35f,0.32f,0.29f,1};
-	GLfloat difusa1[] = {0.85f,0.70f,0.48f,1};
-	glLightModelfv(GL_LIGHT_MODEL_AMBIENT,ambiente);
-	glLightfv(GL_LIGHT0,GL_DIFFUSE,difusa0);
-	glLightfv(GL_LIGHT0,GL_SPECULAR,especular0);
-	glLightfv(GL_LIGHT1,GL_DIFFUSE,difusa1);
-	glLightfv(GL_LIGHT1,GL_SPECULAR,difusa1);
-	glLightf(GL_LIGHT1,GL_CONSTANT_ATTENUATION,1);
-	glLightf(GL_LIGHT1,GL_LINEAR_ATTENUATION,0.06f);
-	glTexEnvi(GL_TEXTURE_ENV,GL_TEXTURE_ENV_MODE,GL_MODULATE);
+	iniciarGraficosGC(LUZ_ARENA);
 	cargarTexturasArena();
 }
 
@@ -82,7 +76,7 @@ void dibujarVillano(void)
 	{
 		mezcla = 0;
 	}
-	int expresion = combate.estado == DERROTA ? 2 : (combate.vidaVillano <= 20 ? 4 : 3);
+	int expresion = estadoArena() == ESTADO_DERROTA ? 2 : (combate.vidaVillano <= 20 ? 4 : 3);
 	if(expresion != 3)
 	{
 		mezcla = 1;
@@ -183,7 +177,7 @@ void dibujarInterfaz(void)
 
 			/* mira de la camara */
 			float x = anchoVentana/2.0f, y = altoVentana/2.0f;
-			if(combate.estado == COMBATIENDO && !pausa)
+			if(estadoArena() == ESTADO_ARENA && !pilaEnPausa(&pilaArena))
 			{
 				glBegin(GL_LINES);
 					glVertex2f(x-9,y); glVertex2f(x+9,y);
@@ -195,11 +189,11 @@ void dibujarInterfaz(void)
 				glColor3f(0.12f,0.10f,0.08f);
 				rectangulo(x-140,y-45,280,90);
 				glColor3f(1,0.85f,0.60f);
-				if(combate.estado == VICTORIA)
+				if(estadoArena() == ESTADO_VICTORIA)
 				{
 					texto(x-40,y+10,"VICTORIA");
 				}
-				else if(combate.estado == DERROTA)
+				else if(estadoArena() == ESTADO_DERROTA)
 				{
 					texto(x-50,y+10,"GAME OVER");
 				}
@@ -207,7 +201,7 @@ void dibujarInterfaz(void)
 				{
 					texto(x-30,y+10,"PAUSA");
 				}
-				texto(x-105,y-20,pausa ? "P - Reanudar combate" : "R - Reiniciar combate");
+				texto(x-105,y-20,pilaEnPausa(&pilaArena) ? "P - Reanudar combate" : "R - Reiniciar combate");
 			}
 		glPopMatrix();
 		glMatrixMode(GL_PROJECTION);
@@ -220,9 +214,10 @@ void dibujarInterfaz(void)
 void display(void)
 {
 	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-	if(combate.estado == VICTORIA)
+	if(estadoArena() == ESTADO_VICTORIA)
 	{
 		dibujarVictoria(tiempoVictoria,anchoVentana,altoVentana);
+		dibujarControlesCine(anchoVentana,altoVentana,pilaEnPausa(&pilaArena));
 		glutSwapBuffers();
 		return;
 	}
@@ -235,14 +230,13 @@ void display(void)
 	gluLookAt(combate.jugadorX,ALTURA_OJOS,combate.jugadorZ,
 		combate.jugadorX+sinf(radianes),ALTURA_OJOS,combate.jugadorZ-cosf(radianes),0,1,0);
 
-	/* luz global y luz puntual sobre el jugador */
-	GLfloat posicion0[] = {1,5,2,0};
-	GLfloat posicion1[] = {combate.jugadorX,2.6f,combate.jugadorZ,1};
-	glLightfv(GL_LIGHT0,GL_POSITION,posicion0);
-	glLightfv(GL_LIGHT1,GL_POSITION,posicion1);
+	/* luz puntual cerca del rostro, del lado visible por el jugador */
+	float dx=combate.jugadorX-combate.villanoX,dz=combate.jugadorZ-combate.villanoZ;
+	float distancia=fmaxf(.1f,sqrtf(dx*dx+dz*dz));
+	lucesGC(LUZ_ARENA,combate.villanoX+2.5f*dx/distancia,combate.villanoY+1.0f,combate.villanoZ+2.5f*dz/distancia);
 
 	dibujarArena();
-	if(combate.estado != VICTORIA)
+	if(estadoArena() != ESTADO_VICTORIA)
 	{
 		dibujarVillano();
 	}
@@ -258,10 +252,14 @@ void actualizar(int valor)
 	int tiempoActual = glutGet(GLUT_ELAPSED_TIME);
 	float delta = (tiempoActual-ultimoTiempo)/1000.0f;
 	ultimoTiempo = tiempoActual;
-	if(combate.estado == VICTORIA && !pausa) tiempoVictoria=fminf(DURACION_VICTORIA,tiempoVictoria+fmaxf(0,delta));
+	if(estadoArena() == ESTADO_VICTORIA && !pilaEnPausa(&pilaArena))
+	{
+		avanzarCola(&colaVictoria,delta);
+		tiempoVictoria=(float)colaVictoria.tiempoTotal;
+	}
 	delta = fminf(delta,0.05f);
 
-	if(!pausa && combate.estado == COMBATIENDO)
+	if(!pilaEnPausa(&pilaArena) && estadoArena() == ESTADO_ARENA)
 	{
 		if(especiales[GLUT_KEY_LEFT])
 		{
@@ -279,6 +277,8 @@ void actualizar(int valor)
 			disparar(&combate);
 		}
 		actualizarCombate(&combate,delta);
+		if(combate.estado==VICTORIA) apilarEstado(&pilaArena,ESTADO_VICTORIA);
+		else if(combate.estado==DERROTA) apilarEstado(&pilaArena,ESTADO_DERROTA);
 	}
 	glutPostRedisplay();
 	glutTimerFunc(16,actualizar,0);
@@ -298,13 +298,15 @@ void teclado(unsigned char tecla,int x,int y)
 		glutLeaveMainLoop();
 		return;
 	}
-	if(tecla == 'r' && combate.estado == VICTORIA)
+	if(tecla == 'r' && estadoArena() == ESTADO_VICTORIA)
 	{
 		tiempoVictoria=0;
-		pausa=0;
+		prepararCola(&colaVictoria,PROGRAMA_VICTORIA);
+		reanudarPila(&pilaArena);
+		ultimoTiempo=glutGet(GLUT_ELAPSED_TIME);
 		return;
 	}
-	if(tecla == 'n' && combate.estado == VICTORIA)
+	if(tecla == 'n' && estadoArena() == ESTADO_VICTORIA)
 	{
 		reiniciar();
 		return;
@@ -314,14 +316,15 @@ void teclado(unsigned char tecla,int x,int y)
 		reiniciar();
 		return;
 	}
-	if(tecla == 'p' && combate.estado != DERROTA)
+	if(tecla == 'p' && estadoArena() != ESTADO_DERROTA)
 	{
-		pausa = !pausa;
+		alternarPausa(&pilaArena);
+		ultimoTiempo=glutGet(GLUT_ELAPSED_TIME);
 		memset(teclas,0,sizeof(teclas));
 		memset(especiales,0,sizeof(especiales));
 		return;
 	}
-	if(!pausa && combate.estado == COMBATIENDO)
+	if(!pilaEnPausa(&pilaArena) && estadoArena() == ESTADO_ARENA)
 	{
 		teclas[tecla] = 1;
 	}
@@ -344,7 +347,7 @@ void teclasEspeciales(int tecla,int x,int y)
 {
 	(void)x;
 	(void)y;
-	if(!pausa && combate.estado == COMBATIENDO && tecla >= 0 && tecla < 256)
+	if(!pilaEnPausa(&pilaArena) && estadoArena() == ESTADO_ARENA && tecla >= 0 && tecla < 256)
 	{
 		especiales[tecla] = 1;
 	}
@@ -365,8 +368,15 @@ void soltarEspecial(int tecla,int x,int y)
 void raton(int boton,int estado,int x,int y)
 {
 	float altura = altoVentana-y;
-	if(combate.estado == VICTORIA)
+	if(estadoArena() == ESTADO_VICTORIA)
 	{
+		if(boton==GLUT_LEFT_BUTTON && estado==GLUT_DOWN)
+		{
+			AccionMenu a=clicMenu(MENU_CINEMATICA,anchoVentana,altoVentana,pilaEnPausa(&pilaArena),x,y);
+			if(a==ACCION_REPRODUCIR || a==ACCION_PAUSAR) { teclado('p',x,y); ultimoTiempo=glutGet(GLUT_ELAPSED_TIME); return; }
+			if(a==ACCION_REINICIAR) { teclado('r',x,y); ultimoTiempo=glutGet(GLUT_ELAPSED_TIME); return; }
+			if(a==ACCION_SALIR_CINE) { teclado('l',x,y); return; }
+		}
 		if(tiempoVictoria>=10 && boton==GLUT_LEFT_BUTTON && estado==GLUT_DOWN && fabsf(x-anchoVentana/2.0f)<=65 && altura>=altoVentana/2.0f-65 && altura<=altoVentana/2.0f-35) glutLeaveMainLoop();
 		return;
 	}
@@ -375,7 +385,7 @@ void raton(int boton,int estado,int x,int y)
 		glutLeaveMainLoop();
 		return;
 	}
-	if(boton == GLUT_LEFT_BUTTON && estado == GLUT_DOWN && !pausa)
+	if(boton == GLUT_LEFT_BUTTON && estado == GLUT_DOWN && !pilaEnPausa(&pilaArena))
 	{
 		disparar(&combate);
 	}

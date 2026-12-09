@@ -2,6 +2,7 @@
 #include <math.h>
 #include <GL/freeglut.h>
 #include "caraHumana.h"
+#include "../Graficos/graficos.h"
 
 #define VERTICES 49
 #ifndef RUTA_HUMANA
@@ -154,8 +155,7 @@ void dibujarCaraHumana(int origen,int destino,float mezcla,int estatua)
 		glTranslatef(0,-0.088f,0);
 		glEnable(GL_NORMALIZE);
 		glDisable(GL_CULL_FACE);
-		glEnable(GL_COLOR_MATERIAL);
-		glColorMaterial(GL_FRONT_AND_BACK,GL_AMBIENT_AND_DIFFUSE);
+		materialGC(estatua?.62f:1,estatua?.58f:1,estatua?.52f:1,.4f,estatua?.09f:.18f,estatua?8:18);
 		glColor3f(estatua?0.62f:1,estatua?0.58f:1,estatua?0.52f:1);
 		if(!estatua) { glEnable(GL_TEXTURE_2D); glBindTexture(GL_TEXTURE_2D,textura); }
 		else glDisable(GL_TEXTURE_2D);

@@ -4,6 +4,7 @@
 #include "Rostro.h"
 #include "Textura.h"
 #include "arena.h"
+#include "../Graficos/graficos.h"
 #include "villanoArena.h"
 
 #ifndef RUTA_COORDENADAS
@@ -18,6 +19,7 @@ int iniciarVillanoArena(void)
 	FILE *archivo = fopen(RUTA_COORDENADAS,"r");
 	if(archivo == NULL)
 	{
+		fprintf(stderr,"Villano: no se pudo abrir %s\n",RUTA_COORDENADAS);
 		return 0;
 	}
 
@@ -62,83 +64,40 @@ int iniciarVillanoArena(void)
 			if(origen != destino && !conectados[origen][destino])
 			{
 				unirNodos(mallaFacial,origen,destino,10);
-				conectados[origen][destino] = 1;
+				unirNodos(mallaFacial,destino,origen,10);
+				conectados[origen][destino] = conectados[destino][origen] = 1;
 			}
 		}
 	}
 	cargar_textura();
 	cargado = 1;
+	fprintf(stderr,"Villano cargado: %d vertices y %d triangulos por mitad.\n",totalNodos,totalConexiones);
+	if(totalNodos==70 && totalConexiones==123)
+		fprintf(stderr,"Villano: version de malla cerrada (246 triangulos completos).\n");
+	else
+		fprintf(stderr,"Villano: verifica que instalaste la version de malla cerrada.\n");
 	return 1;
 }
 
-/* obtiene un vertice y aplica una parte del desplazamiento de la expresion */
-static PUNTO verticeRostro(int id,int reflejo,int origen,int destino,float mezcla)
-{
-	PUNTO punto = mallaFacial[id].coordenada;
-	float ax,ay,az,bx,by,bz;
-	estadoExpresion = origen;
-	obtenerTraslacion(id,&ax,&ay,&az);
-	estadoExpresion = destino;
-	obtenerTraslacion(id,&bx,&by,&bz);
-	punto.x += ax+(bx-ax)*mezcla;
-	punto.y += ay+(by-ay)*mezcla;
-	punto.z += az+(bz-az)*mezcla;
-	punto.x *= reflejo;
-	return punto;
-}
-
-/* calcula la normal unitaria de una faceta triangular */
-static void normalRostro(PUNTO a,PUNTO b,PUNTO c)
-{
-	float x = (b.y-a.y)*(c.z-a.z)-(b.z-a.z)*(c.y-a.y);
-	float y = (b.z-a.z)*(c.x-a.x)-(b.x-a.x)*(c.z-a.z);
-	float z = (b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
-	float longitud = sqrtf(x*x+y*y+z*z);
-	if(longitud > 0.00001f)
-	{
-		if(z < 0)
-		{
-			longitud = -longitud;
-		}
-		glNormal3f(x/longitud,y/longitud,z/longitud);
-	}
-	else
-	{
-		glNormal3f(0,0,1);
-	}
-}
-
-/* dibuja la mitad original y su reflejo con las franjas de la textura original */
+/* dibuja la malla cerrada usando las normales de la fase 3 */
 static void mallaRostro(int reflejo,int origen,int destino,float mezcla)
 {
 	glBegin(GL_TRIANGLES);
-		for(int i = 0; i < totalConexiones; i++)
+	for(int i = 0; i < totalConexiones; i++)
+	{
+		PUNTO puntos[3],normal;
+		int ids[3];
+		trianguloFacial(i,reflejo,origen,destino,mezcla,puntos,ids);
+		if(!normalFacial(puntos[0],puntos[1],puntos[2],&normal)) continue;
+		glNormal3f(normal.x,normal.y,normal.z);
+		for(int j = 0; j < 3; j++)
 		{
-			PUNTO a = verticeRostro(conexiones[i][0],reflejo,origen,destino,mezcla);
-			PUNTO b = verticeRostro(conexiones[i][1],reflejo,origen,destino,mezcla);
-			PUNTO c = verticeRostro(conexiones[i][2],reflejo,origen,destino,mezcla);
-			PUNTO puntos[3] = {a,b,c};
-			normalRostro(a,b,c);
-			for(int j = 0; j < 3; j++)
-			{
-				float u = (mallaFacial[conexiones[i][j]].coordenada.x+1)/2;
-				float v = 0.5f;
-				if(i >= 4 && i <= 7)
-				{
-					u = 0.5f; v = 0.85f;
-				}
-				else if(i >= 14 && i <= 25)
-				{
-					u = 0.5f; v = 0.25f;
-				}
-				else if(i >= 72 && i <= 80)
-				{
-					u = 0.5f; v = 0.05f;
-				}
-				glTexCoord2f(u,v);
-				glVertex3f(puntos[j].x,puntos[j].y,puntos[j].z);
-			}
+			float u,v;
+			texturaFacial(i,ids[j],&u,&v);
+			glTexCoord2f(u,v);
+			glVertex3f(puntos[j].x,puntos[j].y,puntos[j].z);
 		}
+	}
 	glEnd();
 }
 
@@ -185,7 +144,8 @@ void dibujarRostroInterpolado(int origen,int destino,float mezcla)
 		glEnable(GL_LIGHTING);
 		glDisable(GL_CULL_FACE);
 		glDisable(GL_COLOR_MATERIAL);
-		materialArena(1,1,1,30);
+		/* piel rugosa: reflejo moderado, sin cambiar la textura original */
+		materialGC(1,1,1,.42f,.25f,24);
 		glEnable(GL_TEXTURE_2D);
 		glBindTexture(GL_TEXTURE_2D,texture_id);
 		glTexEnvi(GL_TEXTURE_ENV,GL_TEXTURE_ENV_MODE,GL_MODULATE);

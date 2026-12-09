@@ -8,7 +8,6 @@ typedef struct
 	int correcta;
 } Pregunta;
 
-/* extrae una pregunta sin repetir hasta agotar el banco */
 const Pregunta *siguientePregunta(void);
 
 #endif

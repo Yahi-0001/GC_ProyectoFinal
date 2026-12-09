@@ -2,6 +2,7 @@
 #include <GL/freeglut.h>
 #include <GL/glu.h>
 #include "cinematicas.h"
+#include "../Graficos/graficos.h"
 #include "../Historia/historia.h"
 #include "../Arena/villanoArena.h"
 
@@ -14,17 +15,17 @@ typedef struct
 	int expresion;
 } Fotograma;
 
-/* la camara mira hacia la cabeza y al final gira hacia la puerta */
-static const Fotograma acertijo[] = {
+/* recupera los golpes del pasillo y termina mostrando la cabeza cerrada */
+static const Fotograma alerta[] = {
 	{0,0,1.45f,2,0,0,1.6f,6.5f,0,1},
 	{1.4f,0,1.45f,2.4f,0,0,1.6f,6.4f,0,1},
 	{2.7f,0,1.5f,2.8f,0,0,1.6f,6.4f,0,2},
 	{3.4f,-0.9f,1.45f,3.0f,-18,0,1.6f,6.5f,0,2},
 	{4.1f,0,1.7f,3.2f,0,0,1.6f,6.5f,0,2},
 	{4.8f,0.9f,1.45f,3.4f,18,0,1.6f,6.6f,0,2},
-	{5.5f,0,1.45f,3.5f,0,0,1.6f,6.6f,0,2},
-	{6.2f,-0.9f,1.45f,3.7f,-18,0,1.6f,6.6f,0,2},
-	{8,0,1.45f,3.8f,0,0,1.6f,6.6f,180,2}
+	{5.5f,0,1.45f,3.5f,0,0,1.6f,6.6f,0,3},
+	{7.5f,0,1.45f,3.5f,0,0,1.6f,6.6f,0,3},
+	{8,0,1.45f,3.5f,0,0,1.6f,6.6f,180,3}
 };
 
 /* la cabeza avanza hacia los ojos del jugador antes de la oscuridad */
@@ -58,28 +59,25 @@ void cuboTextura(float ancho,float alto,float profundidad,GLuint textura);
 void texto(float x,float y,const char *cadena);
 void rectangulo(float x,float y,float ancho,float alto);
 
-/* selecciona la duracion de la escena */
-static float duracion(tipoCinematica tipo)
-{
-	if(tipo == CINE_ACERTIJO) return 8.0f;
-	if(tipo == CINE_DERROTA) return 4.0f;
-	if(tipo == CINE_SALIDA) return DURACION_HISTORIA;
-	return 0;
-}
-
 /* comienza una escena desde el primer fotograma */
 void iniciarCinematica(Cinematica *cine,tipoCinematica tipo)
 {
 	cine->tipo = tipo;
 	cine->tiempo = 0;
+	ProgramaCine programa=PROGRAMA_VACIO;
+	if(tipo==CINE_ALERTA) programa=PROGRAMA_ALERTA;
+	else if(tipo==CINE_DERROTA) programa=PROGRAMA_DERROTA;
+	else if(tipo==CINE_SALIDA) programa=PROGRAMA_HISTORIA;
+	prepararCola(&cine->cola,programa);
 }
 
 /* actualiza el tiempo y avisa al main al terminar */
 int actualizarCinematica(Cinematica *cine,float delta)
 {
 	if(cine->tipo == SIN_CINEMATICA) return 0;
-	cine->tiempo = fminf(duracion(cine->tipo),cine->tiempo+fmaxf(0,delta));
-	return cine->tiempo >= duracion(cine->tipo);
+	int termino=avanzarCola(&cine->cola,delta);
+	cine->tiempo=(float)cine->cola.tiempoTotal;
+	return termino;
 }
 
 /* calcula una interpolacion lineal entre dos valores */
@@ -91,9 +89,14 @@ static float interpolar(float a,float b,float t)
 /* busca los dos fotogramas correspondientes al tiempo actual */
 static void buscarFotogramas(const Cinematica *cine,const Fotograma **a,const Fotograma **b,float *mezcla)
 {
-	const Fotograma *tabla = acertijo;
-	int total = sizeof(acertijo)/sizeof(acertijo[0]);
-	if(cine->tipo == CINE_DERROTA)
+	const Fotograma *tabla = derrota;
+	int total = sizeof(derrota)/sizeof(derrota[0]);
+	if(cine->tipo == CINE_ALERTA)
+	{
+		tabla = alerta;
+		total = sizeof(alerta)/sizeof(alerta[0]);
+	}
+	else if(cine->tipo == CINE_DERROTA)
 	{
 		tabla = derrota;
 		total = sizeof(derrota)/sizeof(derrota[0]);
@@ -219,9 +222,10 @@ void dibujarGameOver(int ancho,int alto,int porTiempo)
 /* dibuja la escena usando la camara y las expresiones interpoladas */
 void dibujarCinematica(const Cinematica *cine,int ancho,int alto,unsigned int textura,int rostroCargado)
 {
-	if(cine->tipo == CINE_SALIDA && cine->tiempo >= 12.0f)
+	TramoCine tramo=escenaActual(&cine->cola);
+	if(cine->tipo == CINE_SALIDA && tramo != TRAMO_DERRUMBE)
 	{
-		dibujarHistoria(cine->tiempo-12.0f,ancho,alto);
+		dibujarHistoria(tramo,cine->tiempo-12.0f,ancho,alto);
 		return;
 	}
 	const Fotograma *a,*b;
@@ -238,14 +242,17 @@ void dibujarCinematica(const Cinematica *cine,int ancho,int alto,unsigned int te
 	glMatrixMode(GL_MODELVIEW);
 	glLoadIdentity();
 	gluLookAt(cx+golpe,cy+golpe,cz,cx+sinf(mirada),cy,cz-cosf(mirada),0,1,0);
-	GLfloat luz0[] = {0.3f,1,0.4f,0};
-	GLfloat luz1[] = {cx,2.4f,cz,1};
-	glLightfv(GL_LIGHT0,GL_POSITION,luz0);
-	glLightfv(GL_LIGHT1,GL_POSITION,luz1);
+	lucesGC(LUZ_HISTORIA,cx,2.4f,cz);
 	dibujarPasillo(cine,textura);
 	glPushMatrix();
 		glTranslatef(x,y,z);
 		glRotatef(interpolar(a->giro,b->giro,m),0,0,1);
+		/* gira el modelo en el centro del pasillo sin atravesar paredes */
+		if(cine->tipo==CINE_ALERTA && cine->tiempo>=5.5f)
+		{
+			float giro=fminf(1,(cine->tiempo-5.5f)/2.0f);
+			glRotatef(360.0f*giro,0,1,0);
+		}
 		glScalef(0.78f,0.78f,0.78f);
 		if(rostroCargado) dibujarRostroInterpolado(a->expresion,b->expresion,m);
 		else
@@ -267,19 +274,27 @@ void dibujarCinematica(const Cinematica *cine,int ancho,int alto,unsigned int te
 		rectangulo(0,0,ancho,65);
 		glColor3f(1,0.85f,0.62f);
 		const char *frase = "No mires atras...";
-		if(cine->tipo == CINE_ACERTIJO)
-		{
-			if(cine->tiempo >= 6.2f) frase = "Voltea. Resuelve el acertijo antes de que llegue.";
-			else if(cine->tiempo >= 2.7f) frase = "La cabeza golpea los muros.";
-		}
-		else if(cine->tipo == CINE_DERROTA) frase = "No hay escapatoria...";
+		if(cine->tipo == CINE_DERROTA) frase = "No hay escapatoria...";
+		else if(cine->tipo == CINE_ALERTA) frase = cine->tiempo < 5.5f ? "Las paredes retumban... se acerca!" : cine->tiempo < 7.5f ? "La criatura te ha encontrado..." : "Apurate!";
 		else frase = cine->tiempo < 2.7f ? "Diamante obtenido! Inventario: 1 diamante." : cine->tiempo >= 7.4f ? "El techo se derrumba sobre la cabeza!" : "Su sonrisa se transforma en rabia.";
 		texto(20,25,frase);
+		if(cine->tipo==CINE_ALERTA) texto(20,alto-30,"PELIGRO - tiempo de la partida detenido");
 		if(cine->tipo == CINE_SALIDA && cine->tiempo > 10.5f)
 		{
 			glColor4f(0,0,0,(cine->tiempo-10.5f)/1.5f);
 			rectangulo(0,0,ancho,alto);
 		}
 	}
+	terminarPantalla();
+}
+
+/* indica visualmente que el reloj de la cinematica esta congelado */
+void dibujarPausaCine(int ancho,int alto)
+{
+	iniciarPantalla(ancho,alto);
+	glColor3f(0,0,0);
+	rectangulo(ancho/2.0f-115,alto/2.0f-20,230,40);
+	glColor3f(1,0.85f,0.60f);
+	texto(ancho/2.0f-105,alto/2.0f-5,"PAUSA - P para continuar");
 	terminarPantalla();
 }
