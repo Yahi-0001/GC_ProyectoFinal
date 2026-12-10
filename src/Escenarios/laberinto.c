@@ -90,7 +90,7 @@ void cargarNivel(Laberinto *laberinto, int nivel)
 		atexit(cerrarMotorLaberinto);
 		salidaRegistrada=1;
 	}
-	motorAbrir(&motorLaberinto,nivel==0 ? "../Motor/nivel0.json" : "../Motor/nivel1.json");
+	motorAbrir(&motorLaberinto,nivel==0 ? "../../assets/Configuracion/nivel0.json" : "../../assets/Configuracion/nivel1.json");
 	for(int i=0;i<MAX_FILAS;i++) for(int j=0;j<MAX_COLUMNAS;j++) puertasActivas[i][j]=1;
 }
 

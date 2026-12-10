@@ -14,7 +14,7 @@ HDRS = ../Interfaz/menu.h ../Graficos/graficos.h ../Graficos/texturas.h ../Estru
 all: $(TARGET)
 
 $(TARGET): $(SRCS) $(HDRS)
-	$(CC) $(CFLAGS) $(YAH_CPPFLAGS) -I$(VILLANO) -DRUTA_COORDENADAS='"$(VILLANO)/coordenadas.txt"' $(SRCS) -o $(TARGET) $(LIBS)
+	$(CC) $(CFLAGS) $(YAH_CPPFLAGS) -I$(VILLANO) -DRUTA_COORDENADAS='"../../assets/Modelos/coordenadas.txt"' $(SRCS) -o $(TARGET) $(LIBS)
 
 arena:
 	$(MAKE) -C $(ARENA) all

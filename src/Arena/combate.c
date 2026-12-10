@@ -73,7 +73,7 @@ void iniciarCombate(Combate *combate)
 		atexit(cerrarMotorArena);
 		cierreRegistrado=1;
 	}
-	motorAbrir(&motorArena,"../Motor/arena.json");
+	motorAbrir(&motorArena,"../../assets/Configuracion/arena.json");
 }
 
 /* mueve al jugador en x y z sin atravesar las paredes o columnas */

@@ -8,7 +8,7 @@
 #include "villanoArena.h"
 
 #ifndef RUTA_COORDENADAS
-#define RUTA_COORDENADAS "../Personajes/Villano/coordenadas.txt"
+#define RUTA_COORDENADAS "../../assets/Modelos/coordenadas.txt"
 #endif
 
 static int cargado = 0;

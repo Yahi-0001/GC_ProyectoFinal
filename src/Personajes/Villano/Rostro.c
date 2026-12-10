@@ -174,7 +174,7 @@ int lecturaArchivo(NODO *catalogo, int *total)
 	char linea[100];
 	int i = 0;
 
-	archivo = fopen("coordenadas.txt", "r");
+	archivo = fopen("../../../assets/Modelos/coordenadas.txt", "r");
 
 	if(archivo == NULL)
 	{

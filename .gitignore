@@ -1,0 +1,5 @@
+
+# Archivos generados durante la compilacion
+*.exe
+*.o
+*.obj

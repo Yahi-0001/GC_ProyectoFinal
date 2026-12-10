@@ -6,7 +6,7 @@
 
 #define VERTICES 49
 #ifndef RUTA_HUMANA
-#define RUTA_HUMANA "../Historia/coordenadasHumana.txt"
+#define RUTA_HUMANA "../../assets/Modelos/coordenadasHumana.txt"
 #endif
 static float puntos[VERTICES][3];
 static GLuint textura;
